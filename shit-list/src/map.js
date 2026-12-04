@@ -1,0 +1,165 @@
+import maplibregl from 'maplibre-gl';
+import 'maplibre-gl/dist/maplibre-gl.css';
+
+const STYLE = d => `https://tiles.openfreemap.org/styles/${d ? 'dark' : 'liberty'}`;
+const ROUTER = 'https://routing.openstreetmap.de/routed-foot/route/v1/foot/';
+
+export function metersBetween([lng1, lat1], [lng2, lat2]) {
+  const R = 6371000, toR = Math.PI / 180;
+  const dLat = (lat2 - lat1) * toR, dLng = (lng2 - lng1) * toR;
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * toR) * Math.cos(lat2 * toR) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(a));
+}
+// Walking estimate when we don't have a real route: paths aren't straight, ~1.3 m/s pace.
+export const walkMinutes = m => Math.max(1, Math.round((m * 1.3) / 1.35 / 60));
+export const fmtDist = m => (m < 160 ? `${Math.round(m * 3.281 / 10) * 10} ft` : `${(m / 1609.34).toFixed(m < 1609 ? 2 : 1)} mi`);
+
+function circle([lng, lat], radius, steps = 64) {
+  const pts = [];
+  for (let i = 0; i <= steps; i++) {
+    const t = (i / steps) * Math.PI * 2;
+    pts.push([lng + (radius * Math.cos(t)) / (111320 * Math.cos(lat * Math.PI / 180)), lat + (radius * Math.sin(t)) / 111320]);
+  }
+  return { type: 'Feature', geometry: { type: 'Polygon', coordinates: [pts] } };
+}
+const empty = { type: 'FeatureCollection', features: [] };
+
+export function createMap(el, { campus, spots, pinFor, onSelect, onLocation, onFollowChange }) {
+  const darkQ = matchMedia('(prefers-color-scheme: dark)');
+  const map = new maplibregl.Map({
+    container: el, style: STYLE(darkQ.matches), bounds: campus.bounds,
+    fitBoundsOptions: { padding: 30 }, maxPitch: 70, attributionControl: { compact: true }, cooperativeGestures: false,
+  });
+  map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-right');
+  map.addControl(new maplibregl.ScaleControl({ unit: 'imperial', maxWidth: 90 }), 'bottom-right');
+
+  let ready = false; const queue = [];
+  const whenReady = fn => (ready ? fn() : queue.push(fn));
+  function addLayers() {
+    if (!map.getSource('acc')) map.addSource('acc', { type: 'geojson', data: empty });
+    if (!map.getSource('route')) map.addSource('route', { type: 'geojson', data: empty });
+    if (!map.getLayer('acc-fill')) {
+      map.addLayer({ id: 'acc-fill', type: 'fill', source: 'acc', paint: { 'fill-color': '#1a73e8', 'fill-opacity': 0.12 } });
+      map.addLayer({ id: 'acc-line', type: 'line', source: 'acc', paint: { 'line-color': '#1a73e8', 'line-opacity': 0.35, 'line-width': 1 } });
+      map.addLayer({ id: 'route-casing', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': ['interpolate', ['linear'], ['zoom'], 14, 6, 19, 14] } });
+      map.addLayer({ id: 'route-line', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#990000', 'line-width': ['interpolate', ['linear'], ['zoom'], 14, 3, 19, 8], 'line-dasharray': [0.1, 1.8] } });
+    }
+  }
+  map.on('load', () => { addLayers(); ready = true; queue.splice(0).forEach(f => f()); lastAcc && setAcc(lastAcc); lastRoute && map.getSource('route').setData(lastRoute); });
+  map.on('style.load', () => { if (ready) { addLayers(); lastAcc && setAcc(lastAcc); lastRoute && map.getSource('route').setData(lastRoute); } });
+  darkQ.addEventListener?.('change', e => map.setStyle(STYLE(e.matches)));
+
+  // ---- bathroom pins (HTML markers so they can be playful) ----
+  const markers = {};
+  let selected = null;
+  for (const s of spots) {
+    const outer = document.createElement('div');
+    outer.innerHTML = '<button type="button" class="mk"><span class="mk-head"></span><span class="mk-tail"></span><span class="mk-lbl"></span></button>';
+    outer.firstChild.addEventListener('click', e => { e.stopPropagation(); onSelect(s.id); });
+    markers[s.id] = new maplibregl.Marker({ element: outer, anchor: 'bottom' }).setLngLat(s.ll).addTo(map);
+  }
+  function refreshPins() {
+    for (const s of spots) {
+      const p = pinFor(s), outer = markers[s.id].getElement(), node = outer.firstChild;
+      node.querySelector('.mk-head').textContent = p.text;
+      node.querySelector('.mk-lbl').textContent = s.name;
+      node.className = `mk ${p.cls}${selected === s.id ? ' sel' : ''}`;
+      node.setAttribute('aria-label', p.aria);
+      outer.style.zIndex = selected === s.id ? 5 : p.z;
+    }
+  }
+  const zoomCls = () => el.classList.toggle('z-near', map.getZoom() >= 17.6);
+  map.on('zoom', zoomCls); zoomCls();
+
+  // ---- the blue dot ----
+  const meEl = document.createElement('div');
+  meEl.className = 'me'; meEl.innerHTML = '<span class="me-cone"></span><span class="me-halo"></span><span class="me-dot"></span>';
+  const meMarker = new maplibregl.Marker({ element: meEl, anchor: 'center', pitchAlignment: 'map', rotationAlignment: 'map' });
+  let me = null, follow = false, watchId = null, lastAcc = null, lastRoute = null, firstFix = true, demo = false;
+  function setAcc(f) { lastAcc = f; whenReady(() => map.getSource('acc').setData(f)); }
+  function setFollow(v) { follow = v; onFollowChange?.(v); }
+  map.on('dragstart', () => follow && setFollow(false));
+
+  function place(pos, fake) {
+    me = { ll: [pos.coords.longitude, pos.coords.latitude], acc: pos.coords.accuracy || 10, heading: pos.coords.heading, fake: !!fake, at: Date.now() };
+    meMarker.setLngLat(me.ll); if (!meMarker._map) meMarker.addTo(map);
+    meEl.classList.toggle('has-heading', Number.isFinite(me.heading));
+    if (Number.isFinite(me.heading)) meEl.querySelector('.me-cone').style.transform = `rotate(${me.heading}deg)`;
+    meEl.classList.toggle('fake', !!fake);
+    setAcc(circle(me.ll, Math.min(me.acc, 400)));
+    const far = metersBetween(me.ll, campus.center) > 3000;
+    if (firstFix) { firstFix = false; if (!far) { setFollow(true); map.flyTo({ center: me.ll, zoom: 17.2, duration: 1600, padding: pad }); } }
+    else if (follow) map.easeTo({ center: me.ll, duration: 600, padding: pad });
+    onLocation({ status: fake ? 'demo' : far ? 'far' : 'on', me });
+  }
+  function locate() {
+    if (me && !follow) { setFollow(true); map.flyTo({ center: me.ll, zoom: Math.max(map.getZoom(), 17), duration: 900, padding: pad }); return; }
+    if (watchId != null || demo) return;
+    if (!('geolocation' in navigator)) return onLocation({ status: 'unavailable' });
+    if (!window.isSecureContext) return onLocation({ status: 'insecure' });
+    onLocation({ status: 'asking' });
+    watchId = navigator.geolocation.watchPosition(p => place(p), err => {
+      watchId != null && navigator.geolocation.clearWatch(watchId); watchId = null;
+      onLocation({ status: err.code === 1 ? 'denied' : 'error' });
+    }, { enableHighAccuracy: true, maximumAge: 4000, timeout: 25000 });
+  }
+  function teleport(ll) {
+    if (watchId != null) navigator.geolocation.clearWatch(watchId);
+    watchId = null; demo = true; firstFix = true;
+    place({ coords: { longitude: ll[0], latitude: ll[1], accuracy: 12, heading: null } }, true);
+  }
+  function stopDemo() { demo = false; me = null; meMarker.remove(); setAcc(empty); firstFix = true; locate(); }
+
+  // ---- walking route ----
+  let routeReq = 0;
+  async function routeTo(to) {
+    if (!me) return null;
+    const id = ++routeReq;
+    let r;
+    try {
+      const ctl = AbortSignal.timeout ? AbortSignal.timeout(8000) : undefined;
+      const res = await fetch(`${ROUTER}${me.ll.join(',')};${to.join(',')}?overview=full&geometries=geojson`, { signal: ctl });
+      const j = await res.json();
+      if (j.code !== 'Ok' || !j.routes?.length) throw new Error('no route');
+      const rt = j.routes[0];
+      r = { geometry: rt.geometry, meters: rt.distance, minutes: Math.max(1, Math.round(rt.duration / 60)), approx: false };
+    } catch {
+      const m = metersBetween(me.ll, to);
+      r = { geometry: { type: 'LineString', coordinates: [me.ll, to] }, meters: m, minutes: walkMinutes(m), approx: true };
+    }
+    if (id !== routeReq) return null;
+    lastRoute = { type: 'Feature', geometry: r.geometry };
+    whenReady(() => map.getSource('route').setData(lastRoute));
+    const b = new maplibregl.LngLatBounds();
+    r.geometry.coordinates.forEach(c => b.extend(c)); b.extend(to); b.extend(me.ll);
+    setFollow(false);
+    const fp = fitPad(); fp.top += 50; // room for the pin standing above its point
+    fitTo(b, { padding: fp, maxZoom: 17.8, duration: 1100 });
+    return r;
+  }
+  function clearRoute() { routeReq++; lastRoute = null; whenReady(() => map.getSource('route').setData(empty)); }
+
+  let pad = { top: 10, right: 10, bottom: 10, left: 10 };
+  // Where the UI covers the map (side panel / bottom sheet). Passed explicitly to every camera move,
+  // because fitBounds rewrites the map's own padding and mixing the two shifts the framing.
+  function setPadding(p) { pad = { ...pad, ...p }; }
+  const fitPad = () => { const v = innerWidth < 760 ? 64 : 80; return { top: pad.top + v, right: pad.right + v, bottom: pad.bottom + v, left: pad.left + v }; };
+
+  function select(id, fly = true) {
+    selected = id; refreshPins();
+    if (id && fly) {
+      const s = spots.find(x => x.id === id);
+      map.flyTo({ center: s.ll, zoom: Math.max(map.getZoom(), 17.4), duration: 900, padding: pad });
+      setFollow(false);
+    }
+  }
+  // fitBounds adds its padding to whatever padding the map already has (set by earlier flyTo calls),
+  // so clear the map's own padding first and pass the full UI-aware padding here.
+  function fitTo(bounds, opts) { map.setPadding({ top: 0, right: 0, bottom: 0, left: 0 }); map.fitBounds(bounds, opts); }
+  function fitCampus() { setFollow(false); fitTo(campus.bounds, { padding: fitPad(), duration: 900 }); }
+  map.on('click', () => onSelect(null));
+
+  refreshPins();
+  if (import.meta.env.DEV) window.__map = map;
+  return { map, refreshPins, select, locate, teleport, stopDemo, routeTo, clearRoute, setPadding, fitCampus, get me() { return me; }, resize: () => map.resize() };
+}
