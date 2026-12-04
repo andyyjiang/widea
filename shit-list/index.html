@@ -155,36 +155,100 @@ const CAMPUSES=[
  {slug:'stanford',name:'Stanford',full:'The Farm',domains:['stanford.edu'],live:false,colors:['#8c1515','#ffffff'],tag:'Coming soon'},
  {slug:'berkeley',name:'Berkeley',full:'UC Berkeley',domains:['berkeley.edu'],live:false,colors:['#003262','#fdb515'],tag:'Coming soon'},
  {slug:'nyu',name:'NYU',full:'New York University',domains:['nyu.edu'],live:false,colors:['#57068c','#ffffff'],tag:'Coming soon'}];
-const B={village:{n:'USC Village',x:240,y:18,w:170,h:50},lyon:{n:'Lyon Center',x:40,y:118,w:110,h:52},leavey:{n:'Leavey Library',x:225,y:112,w:100,h:52},ann:{n:'Annenberg',x:392,y:110,w:100,h:46},tcc:{n:'Campus Center',x:130,y:196,w:110,h:56},doheny:{n:'Doheny Library',x:252,y:196,w:90,h:64},thh:{n:'Taper Hall',x:382,y:180,w:90,h:44},sgm:{n:'SGM / Viterbi',x:478,y:176,w:100,h:50},jkp:{n:'JKP (Marshall)',x:382,y:262,w:96,h:44},sca:{n:'Cinematic Arts',x:40,y:262,w:116,h:50},fertitta:{n:'Fertitta Hall',x:470,y:300,w:104,h:48}};
+/* Data: shit-list/reports/Best USC bathrooms.md (r/USC threads 2019–2026 + USC FMS all-gender layer, 2023). acc stays 0 until checked on site; '?' = unknown. */
+const B={village:{n:'USC Village',s:'Village',x:350,y:30,w:58,h:22},occ:{n:'Catholic Center',s:'Catholic',x:461,y:46,w:58,h:22},
+lyon:{n:'Lyon Center',s:'Lyon / PED',x:152,y:90,w:58,h:22},sca:{n:'Cinematic Arts',s:'Cinema',x:245,y:130,w:58,h:22},
+kdc:{n:'Kaufman Dance',s:'Kaufman',x:353,y:121,w:58,h:22},her:{n:'Heritage Hall',s:'Heritage',x:249,y:167,w:58,h:22},
+kap:{n:'Kaprielian (KAP)',s:'KAP',x:4,y:172,w:58,h:22},mrf:{n:'Social Work (MRF)',s:'MRF',x:520,y:172,w:58,h:22},
+thh:{n:'Taper Hall',s:'Taper',x:372,y:182,w:58,h:22},asc:{n:'Annenberg (ASC)',s:'ASC',x:300,y:194,w:58,h:22},
+wph:{n:'Waite Phillips',s:'WPH',x:433,y:196,w:58,h:22},leavey:{n:'Leavey Library',s:'Leavey',x:496,y:199,w:58,h:22},
+mcb:{n:'Michelson (MCB)',s:'Michelson',x:60,y:206,w:58,h:22},sgm:{n:'Seeley G. Mudd',s:'SGM',x:124,y:214,w:58,h:22},
+dmc:{n:'Medicine Crow (ex-VKC)',s:'DMC',x:444,y:224,w:58,h:22},adm:{n:'Bovard',s:'Bovard',x:329,y:231,w:58,h:22},
+ann:{n:'Wallis Annenberg',s:'ANN',x:216,y:235,w:58,h:22},ohe:{n:'Olin Hall',s:'Olin',x:84,y:241,w:58,h:22},
+tcc:{n:'Campus Center',s:'TCC',x:276,y:261,w:58,h:22},stu:{n:'Student Union',s:'Union',x:338,y:265,w:58,h:22},
+doheny:{n:'Doheny Library',s:'Doheny',x:443,y:265,w:58,h:22},rth:{n:'Ronald Tutor Hall',s:'RTH',x:63,y:268,w:58,h:22},
+hed:{n:'Hedco (HED)',s:'Hedco',x:127,y:268,w:58,h:22},ahf:{n:'Hancock (AHF)',s:'Hancock',x:360,y:291,w:58,h:22},
+zhs:{n:'Zumberge',s:'Zumberge',x:281,y:300,w:58,h:22},fertitta:{n:'Fertitta Hall',s:'Fertitta',x:531,y:301,w:58,h:22},
+vpd:{n:'Dauterive (VPD)',s:'VPD',x:423,y:314,w:58,h:22},mhp:{n:'Mudd Hall (MHP)',s:'Mudd Hall',x:244,y:328,w:58,h:22},
+jkp:{n:'Popovich (JKP)',s:'Popovich',x:486,y:331,w:58,h:22}};
 const SPOTS=[
+ ['b1','adm','Bovard lobby all-gender single','1','all',1,0,1,'“The single, lockable bathroom in the lobby.” Skip the men’s room.'],
+ ['b2','adm','Auditorium-side restrooms','1','mw','?',0,0,'Huge regular bathrooms that are usually dead. Bovard is closed like half the time.'],
+ ['b3','adm','Bovard tower','?','u','?',0,0,'“Up in the Bovard tower.” Admin side: a guard once told a student it was staff only.'],
+ ['k1','kdc','KDC 283 all-gender','2','all',1,0,1,'Single-person, gender neutral. Amazing. Clean. Safe haven.'],
+ ['k2','kdc','Top (3rd) floor','3','u','?',0,0,'“Very clean” (2024). A 2019 student called top-floor gender-neutral rooms “prime”; none are in the official data.'],
+ ['sc1','sca','SCI restrooms','?','mw','?',0,0,'Shorter toilets, more ergonomic. Stupid pretty. TP: softest (2025) or paper thin (2026). BYOP.'],
+ ['sc2','sca','SCA east-facing restrooms, floors 2–3','2','mw','?',0,0,'Also try the soundstage buildings.'],
+ ['sc4','sca','SCA 4th floor','4','mw','?',0,0,'Approved by a certified public-restroom hater.'],
+ ['scl','sca','SCI L182 all-gender (basement)','LL','all',1,0,1,'The gender-neutral one in the SCI basement.'],
+ ['w1','wph','WPH upper floors (580 / 582)','5','all',1,0,1,'Skip the basement and first two floors. A guy who avoids the freshman dorms goes here.'],
+ ['w2','wph','WPH 1st floor','1','u','?',0,0,'“First floor of wph.” Named in 2022 and 2024.'],
+ ['tp1','thh','THH 100 / 183A-B office singles','1','all',1,0,1,'So nice there’s a sign asking you not to take too long.'],
+ ['tp2','thh','THH 283A-B / 383A-B singles','2','all',1,0,1,'Language offices, 2nd floor (283A-B); 383A-B on fl 3 per FMS. Usually occupied.'],
+ ['tpb','thh','Basement, by the elevator','B','u','?',0,0,'Literally as soon as you exit the elevator.'],
+ ['tpm','thh','Main 1st-floor restrooms','1','mw','?',0,0,'Women’s: “THE WORSTTTT.” Usually empty mid-class, though.'],
+ ['dhb','doheny','Basement, by the Holocaust archives','B','mw','?',0,0,'The loneliest, maybe a little haunted. Water refill at the stairs. Bring your ID.'],
+ ['dh1','doheny','114C / 114D singles','1','all',1,0,1,'Scan your student ID to get into the building.'],
+ ['vp1','vpd','Basement / bottom floor','B','u','?',0,0,'Bottom floor, named in 2022, 2025 and 2026. The whole building “feels luxurious.”'],
+ ['vp2','vpd','Upper floors (not the 1st)','2','u','?',0,0,'“VPD except 1st floor (MY FAVORITE).”'],
+ ['tc4','tcc','4th floor single, above Admissions','4','all',1,0,1,'Private & large. No one hardly goes there.'],
+ ['tcb','tcc','Ballroom level (“RTCC basement”)','LL','mw','?',0,0,'About 30 stalls. ALWAYS clean and empty.'],
+ ['tc3','tcc','3rd floor','3','u','?',0,0,'Motion-sensor lights. Take a long one and you’re in the dark.'],
+ ['tc2','tcc','TCC 287 all-gender','2','all',1,0,1,'The one on the official map.'],
+ ['vg1','village','Public restroom, between Amazon lockers & Credit Union','1','u','?',0,0,'Open to the public. Looks like a storefront. “Absolute life saver.”'],
+ ['vg2','village','Trader Joe’s','1','u','?',0,0,'Two restrooms, right of the dairy case. Sometimes a line.'],
+ ['vg3','village','Residential lobby restroom','1','u','?',0,0,'Really nice big bathroom. A resident has to open the door.'],
+ ['h1','her','Lower level (L183/L191/L192); or go in and right','L','all',1,0,1,'Hardly anyone uses them. Even the staff use a different one.'],
+ ['z1','zhs','Basement (first Trousdale door, down and around)','B','u','?',0,0,'Never anyone there. No heat: about 60° in winter.'],
+ ['a1','ann','Wallis Annenberg Hall 3rd floor','3','u','?',0,0,'“Best one so far,” rated 8.1. ANN also has fold-down tables.'],
+ ['an4','ann','Wallis Annenberg Hall 4th floor','4','u','?',0,0,'“Why did you give up Annenberg 4th floor :(”'],
+ ['as1','asc','ASC 3rd-floor office singles (384/385)','3','all',1,0,1,'Where the offices are. Skip the 2nd floor.'],
+ ['ff5','fertitta','5th floor','5','u','?',0,0,'Average TP, but always empty.'],
+ ['ffx','fertitta','Fertitta restrooms (floor not given)','?','mw','?',0,0,'Lots of stalls and pretty clean.'],
+ ['r1','rth','Restrooms behind the dining area','1','u','?',0,0,'Where deliveries go. New, clean and spacious.'],
+ ['o1','ohe','OHE singles (280 / 381 / 581 / 582A)','2','all',1,0,1,'Higher floor = just you. Door gap at the bottom: loud poopers beware.'],
+ ['mr1','mrf','MRF upper floors (351)','3','all',1,0,1,'A nice, quiet, private moment.'],
+ ['mc1','mcb','Michelson (MCB)','?','u','?',0,0,'“MCB top tier.”'],
+ ['u1','stu','Student Union basement','B','u','?',0,0,'Never anyone there.'],
+ ['sgu','sgm','SGM upper floors','3','u','?',0,0,'All offices, cleared out by 4pm.'],
+ ['kp1','kap','KAP 3rd / 4th floors','3','u','?',0,0,'God tier for how shit the building is. Not the 1st floor.'],
+ ['hd1','hed','HED 200 / 201 singles','2','all',1,0,1,'Clean private ones on the 2nd floor.'],
+ ['ah1','ahf','AHF 1st floor, near the auditorium','1','all',1,0,1,'Private, with your own granite countertop sink.'],
+ ['oc1','occ','Catholic Center, behind Ministry of Coffee','1','u','?',0,0,'Its own entrance from outdoors, straight to the throne.'],
+ ['m1','mhp','MHP 115 single','1','all',1,0,1,'“Mudd Hall first floor bathroom.” That’s the whole review.'],
+ ['lyb','lyon','PE building basement','B','u','?',0,0,'Quietest ever known to mankind, once the sun has set.'],
+ ['lvx','leavey','Leavey restrooms','?','mw','?',0,0,'Sticky, dirty, and always someone in there already.'],
+ ['j1','jkp','Popovich 1st / 2nd floor','1','mw','?',0,0,'Lock mechanism doesn’t even work. Filled with fear and doom.'],
+ ['x1','dmc','Medicine Crow Center (ex-VKC)','1','w','?',0,0,'Dirty and crammed in the women’s room (2019).']
+].map(a=>({id:a[0],b:a[1],name:a[2],floor:a[3],g:a[4],stalls:a[5],acc:!!a[6],single:!!a[7],quirk:a[8],campus:'usc'}));
+/* Placeholder spots from the first version, kept so saved ratings still open. Hidden from lists and the map. */
+const RETIRED=[
  ['v1','village','Level 2, by the study lounge','2','all',1,1,1,'Smells like new construction and ambition.'],
  ['v2','village','Food hall restrooms','1','m',4,1,0,'High traffic. Godspeed.'],
  ['l1','lyon','Locker room','1','w',6,1,0,'Post-workout chaos, legendary water pressure.'],
  ['l2','lyon','Lobby single','1','all',1,1,1,'Single-stall. Lock works. Usually.'],
- ['lv1','leavey','B1 silent floor','B1','m',3,1,0,'Silent floor. Every. Sound. Echoes.'],
- ['lv2','leavey','2nd floor','2','w',5,1,0,'Finals week: abandon hope.'],
- ['a1','ann','3rd floor','3','all',2,1,0,'Fancy faucets. Journalists everywhere.'],
  ['a2','ann','Ground floor','1','m',3,0,0,'In and out. No questions asked.'],
  ['t1','tcc','By the food court','1','w',6,1,0,'Lunch rush = line out the door.'],
- ['t2','tcc','4th floor hideaway','4','all',1,1,1,'Nobody knows it exists. Keep it that way.'],
  ['d1','doheny','Ground floor','1','m',4,0,0,'Gothic architecture, modern plumbing.'],
  ['d2','doheny','2nd floor, by the reading room','2','w',3,0,0,'Like going in a cathedral. Reverent.'],
- ['th1','thh','1st floor','1','m',3,0,0,'Between-class sprint destination.'],
  ['th2','thh','3rd floor','3','w',3,1,0,'The secret humanities stash.'],
  ['s1','sgm','SGM 1st floor','1','all',2,1,0,'Built by engineers. Functional, unloved.'],
  ['s2','sgm','RTH 4th floor single','4','all',1,1,1,'Lockable, quiet, spotless (so far).'],
- ['j1','jkp','2nd floor','2','m',4,1,0,'Business casual bathroom energy.'],
  ['j2','jkp','Basement','B','w',3,0,0,'Dim lighting. Mysterious vibes.'],
  ['c1','sca','Lobby','1','all',2,1,0,'Every visit feels like an establishing shot.'],
  ['c2','sca','3rd floor, by the edit bays','3','m',3,1,0,'Film students at 3am. You have been warned.'],
  ['f1','fertitta','1st floor','1','w',5,1,0,'Marble everywhere. Business school money.'],
  ['f2','fertitta','4th floor','4','all',1,1,1,'Executive-level throne.']
-].map(a=>({id:a[0],b:a[1],name:a[2],floor:a[3],g:a[4],stalls:a[5],acc:!!a[6],single:!!a[7],quirk:a[8],campus:'usc'}));
-const SP=Object.fromEntries(SPOTS.map(s=>[s.id,s]));
+].map(a=>({id:a[0],b:a[1],name:a[2],floor:a[3],g:a[4],stalls:a[5],acc:!!a[6],single:!!a[7],quirk:a[8],campus:'usc'})).map(s=>({...s,retired:true,name:s.name+' (retired placeholder)'}));
+const RENAMED={'t2': 'tc4', 'lv1': 'lvx', 'lv2': 'lvx', 'th1': 'tpm'};
+const SP=Object.fromEntries([...SPOTS,...RETIRED].map(s=>[s.id,s]));
 const LBL=['Not rated','Biohazard','Crime scene','Emergency only','Sketchy','It’ll do','Respectable','Solid deuce','Hidden gem','Spa day','Ascended to the heavens'];
 const SUBS=[['clean','Cleanliness 🧼'],['priv','Privacy 🤫'],['tp','TP quality 🧻'],['peak','Peak-hour odds ⏰'],['vibes','Vibes ✨']];
 const TAGS=['hidden gem','echoey','bidet??','finals warzone','good signal','spa vibes','always occupied','mystery puddle'];
-const G={all:'All-gender',m:'Men’s',w:'Women’s'};
+const G={all:'All-gender',m:'Men’s',w:'Women’s',mw:'Men’s & women’s',u:'Not specified'};
+const qq=t=>/^[“"]/.test(t)?t:'“'+t+'”';
+const stallTxt=s=>s.stalls==='?'?'Stalls: ?':s.stalls+' stall'+(s.stalls>1?'s':'');
+const floorTxt=s=>s.floor==='?'?'Floor ?':'Floor '+s.floor;
 const ADJ=['Phantom','Majestic','Sneaky','Golden','Cardinal','Midnight','Anxious','Royal','Tactical','Humble'];
 const NOUN=['Flusher','Plunger','Squatter','Deuce Lord','Throne Sitter','Paper Bandit','Bowl Whisperer','Stall Ranger'];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -194,7 +258,8 @@ const genHandle=()=>ADJ[Math.random()*ADJ.length|0]+' '+NOUN[Math.random()*NOUN.
 const blank=()=>({campus:null,email:null,handle:null,ratings:{},lists:[]});
 
 let S=blank(),db=null,uid=null,myRef=null,pub={},touched=false,syncNote='';
-try{const l=JSON.parse(localStorage.getItem('shitlist')||'null');if(l&&typeof l==='object')S={...blank(),...l}}catch(e){}
+function migrate(o){let ch=false;const rt=o.ratings||{};for(const[a,b]of Object.entries(RENAMED)){if(rt[a]){if(!rt[b]||(rt[a].last||0)>(rt[b].last||0))rt[b]=rt[a];delete rt[a];ch=true}}for(const l of o.lists||[]){const seen=new Set();l.items=(l.items||[]).map(it=>RENAMED[it.spot]?(ch=true,{...it,spot:RENAMED[it.spot]}):it).filter(it=>SP[it.spot]&&!seen.has(it.spot)&&seen.add(it.spot))}return ch}
+try{const l=JSON.parse(localStorage.getItem('shitlist')||'null');if(l&&typeof l==='object'){S={...blank(),...l};if(migrate(S))localStorage.setItem('shitlist',JSON.stringify(S))}}catch(e){}
 
 /* ---------- persistence ---------- */
 const queues={};
@@ -206,7 +271,7 @@ function persist(){touched=true;try{localStorage.setItem('shitlist',JSON.stringi
 function myPublic(){const items={};for(const[id,r]of Object.entries(S.ratings))if(r.public&&r.score)items[id]={score:r.score,text:r.text||'',tags:r.tags||[],subs:r.subs||{},at:r.last||Date.now()};return items}
 function syncPublic(){if(db&&uid){const body={handle:S.handle||'Anonymous Flusher',items:myPublic()};queueWrite('pub',()=>db.doc('reviews/'+uid).set(body))}}
 function allPub(){if(db&&uid)return pub;return{me:{handle:S.handle,items:myPublic()}}}
-function community(id){const rs=[];for(const[k,d]of Object.entries(allPub())){const it=d&&d.items&&d.items[id];if(it&&+it.score>=1&&+it.score<=10)rs.push({uid:k,handle:d.handle,...it})}rs.sort((a,b)=>(b.at||0)-(a.at||0));const avg=rs.length?rs.reduce((s,r)=>s+ +r.score,0)/rs.length:0;return{rs,avg}}
+function community(id){const rs=[];for(const[k,d]of Object.entries(allPub())){const it=d&&d.items&&(d.items[id]||Object.keys(RENAMED).filter(o=>RENAMED[o]===id).map(o=>d.items[o]).find(Boolean));if(it&&+it.score>=1&&+it.score<=10)rs.push({uid:k,handle:d.handle,...it})}rs.sort((a,b)=>(b.at||0)-(a.at||0));const avg=rs.length?rs.reduce((s,r)=>s+ +r.score,0)/rs.length:0;return{rs,avg}}
 
 async function boot(){
  const use=window.claude&&window.claude.use;if(!use)return;
@@ -215,7 +280,7 @@ async function boot(){
  db=d;uid=id;myRef=db.doc('data/users/'+uid+'/state');
  const t=setTimeout(()=>{syncNote='Your saved thrones are taking a while to load…';render()},10000);
  try{const snap=await myRef.get();clearTimeout(t);syncNote='';
-  if(snap.exists&&!touched){S={...blank(),...snap.data()};try{localStorage.setItem('shitlist',JSON.stringify(S))}catch(e){}}
+  if(snap.exists&&!touched){S={...blank(),...snap.data()};const mg=migrate(S);try{localStorage.setItem('shitlist',JSON.stringify(S))}catch(e){}if(mg){persist();syncPublic()}}
   else if(!snap.exists&&(S.email||Object.keys(S.ratings).length))persist();
  }catch(e){clearTimeout(t);syncNote='Couldn’t reach your saved thrones. Changes stay on this device for now.'}
  const pt=setTimeout(()=>{},10000);
@@ -294,20 +359,20 @@ function vMap(){
  <path d="M362 92 C358 180 366 260 360 366" stroke="var(--gold)" stroke-width="10" fill="none" stroke-linecap="round" opacity=".8"/><text x="368" y="250" font-family="Gaegu,cursive" font-size="16" fill="var(--muted)" transform="rotate(-90 368 250)">Trousdale Pkwy</text>
  <g transform="translate(360 330)"><path d="M0 -14 l4 9 l10 1 l-8 6 l3 10 l-9 -6 l-9 6 l3 -10 l-8 -6 l10 -1z" fill="var(--gold)" stroke="var(--line)" stroke-width="2"/></g><text x="300" y="352" font-family="Gaegu,cursive" font-size="15" fill="var(--muted)">← meet here, poop elsewhere</text>
  <text x="530" y="40" font-size="28">🧭</text><text x="20" y="372" font-family="Gaegu,cursive" font-size="15" fill="var(--muted)">not to scale · drawn by a raccoon</text>`;
- for(const[k,b]of Object.entries(B)){const best=myBest(k);const sel=cur.bfilter===k;const cx=b.x+b.w-6,cy=b.y+6;
-  s+=`<g class="pin" data-b="${k}" tabindex="0" role="button" aria-label="${esc(b.n)}${best?', your best '+best:''}"><rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="10" fill="${sel?'#990000':'var(--card)'}" stroke="var(--line)" stroke-width="3" transform="rotate(${(b.x%5)-2} ${b.x+b.w/2} ${b.y+b.h/2})"/>
-  <text x="${b.x+b.w/2-8}" y="${b.y+b.h/2+6}" text-anchor="middle" font-family="Fredoka,sans-serif" font-weight="600" font-size="13" fill="${sel?'#fff':'var(--ink)'}">${esc(b.n)}</text>
-  <circle cx="${cx}" cy="${cy}" r="15" fill="${best?'#ffcc00':'var(--card)'}" stroke="var(--line)" stroke-width="3"/><text x="${cx}" y="${cy+5}" text-anchor="middle" font-family="Fredoka,sans-serif" font-weight="700" font-size="${best?14:16}" fill="${best?'#2b1010':'var(--muted)'}">${best||'?'}</text></g>`}
- return s+'</svg>'}
+ let top='';for(const[k,b]of Object.entries(B)){const best=myBest(k);const sel=cur.bfilter===k;const cx=b.x+b.w-3,cy=b.y-1;
+  s+=`<g class="pin" data-b="${k}" tabindex="0" role="button" aria-label="${esc(b.n)}${best?', your best '+best:''}"><title>${esc(b.n)}</title><rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="8" fill="${sel?'#990000':'var(--card)'}" stroke="var(--line)" stroke-width="2.5" transform="rotate(${(b.x%5)-2} ${b.x+b.w/2} ${b.y+b.h/2})"/>
+  <text x="${b.x+b.w/2}" y="${b.y+b.h/2+4}" text-anchor="middle" font-family="Fredoka,sans-serif" font-weight="600" font-size="10.5" fill="${sel?'#fff':'var(--ink)'}">${esc(b.s||b.n)}</text></g>`;
+  if(best)top+=`<g pointer-events="none"><circle cx="${cx}" cy="${cy}" r="8" fill="#ffcc00" stroke="var(--line)" stroke-width="2"/><text x="${cx}" y="${cy+3.5}" text-anchor="middle" font-family="Fredoka,sans-serif" font-weight="700" font-size="10" fill="#2b1010">${best}</text></g>`}
+ return s+top+'</svg>'}
 function spotCard(s){const r=S.ratings[s.id];const c=community(s.id);
- return `<button class="card spot" data-spot="${s.id}"><span class="bld">${esc(B[s.b].n)} · Floor ${esc(s.floor)}</span><h3>${esc(s.name)}</h3><span class="scrib" style="font-size:1.1rem">“${esc(s.quirk)}”</span>
- <span class="meta"><b>${G[s.g]}</b><b>${s.stalls} stall${s.stalls>1?'s':''}</b>${s.acc?'<b>♿ accessible</b>':''}${s.single?'<b>🔒 single</b>':''}</span>
+ return `<button class="card spot" data-spot="${s.id}"><span class="bld">${esc(B[s.b].n)} · ${esc(floorTxt(s))}</span><h3>${esc(s.name)}</h3><span class="scrib" style="font-size:1.1rem">${esc(qq(s.quirk))}</span>
+ <span class="meta"><b>${G[s.g]}</b><b>${stallTxt(s)}</b>${s.acc?'<b>♿ accessible</b>':''}${s.single?'<b>🔒 single</b>':''}</span>
  <span class="scorerow"><span class="myscore">${r?`<span class="blob">${r.score}</span><span>${esc(LBL[r.score])}</span>`:'<span class="blob none">?</span><span class="note">Not rated by you</span>'}</span><span class="comm">${c.rs.length?`👥 ${c.avg.toFixed(1)} (${c.rs.length})`:''}</span></span></button>`}
 function vHome(){
  const c=campus();const list=filtered();
  const tops=SPOTS.filter(s=>s.campus===c.slug).map(s=>({s,...community(s.id)})).filter(x=>x.rs.length).sort((a,b)=>b.avg-a.avg||b.rs.length-a.rs.length);
  const t=tops[0];const mine=Object.entries(S.ratings).filter(([id])=>SP[id]&&SP[id].campus===c.slug).sort((a,b)=>b[1].score-a[1].score).slice(0,3);
- const chips=[['all','All'],['mine','Rated by me'],['un','Unrated'],['single','🔒 Single-stall'],['acc','♿ Accessible'],['allg','All-gender']];
+ const chips=[['all','All'],['mine','Rated by me'],['un','Unrated'],['single','🔒 Single-stall'],['allg','All-gender']];
  return `<section class="band"><div class="wrap">
  ${syncNote?`<p class="note">${esc(syncNote)}</p>`:''}
  <h1 style="font-size:clamp(2.2rem,5vw,3.4rem)">Every throne at ${esc(c.name)}, <span style="color:var(--redtx)">ranked by you</span> 💩</h1>
@@ -353,7 +418,7 @@ function openSpot(id){const s=SP[id];if(!s)return;curSpot=id;const r=S.ratings[i
 function renderSpot(){
  const s=SP[curSpot],r=S.ratings[curSpot];const inLists=S.lists.filter(l=>l.items.some(i=>i.spot===curSpot));
  $('#dlgBody').innerHTML=`<button class="x" data-close aria-label="Close">✕</button>
- <div class="mhead"><div><span class="bld">${esc(B[s.b].n)} · Floor ${esc(s.floor)}</span><h2>${esc(s.name)}</h2><p class="scrib" style="margin:4px 0">“${esc(s.quirk)}”</p><span class="meta"><b>${G[s.g]}</b><b>${s.stalls} stall${s.stalls>1?'s':''}</b>${s.acc?'<b>♿ accessible</b>':''}${s.single?'<b>🔒 single</b>':''}</span></div><div id="mm">${mascot(mood(D.score),110)}</div></div>
+ <div class="mhead"><div><span class="bld">${esc(B[s.b].n)} · ${esc(floorTxt(s))}</span><h2>${esc(s.name)}</h2><p class="scrib" style="margin:4px 0">${esc(qq(s.quirk))}</p><span class="meta"><b>${G[s.g]}</b><b>${stallTxt(s)}</b>${s.acc?'<b>♿ accessible</b>':''}${s.single?'<b>🔒 single</b>':''}</span></div><div id="mm">${mascot(mood(D.score),110)}</div></div>
  <div class="sec"><h3>Your verdict ${r?`<span class="note" style="font-family:Nunito">· ${r.visits||1} visit${(r.visits||1)>1?'s':''}</span>`:''}</h3>${bubbles('score',D.score,true)}<div class="blbl" id="lbl-score">${D.score?esc(LBL[D.score]):'Tap a bubble. Be honest.'}</div>
  <details ${Object.keys(D.subs).length?'open':''}><summary style="cursor:pointer;font-weight:800">Nitty-gritty scores (optional)</summary><div class="subs">${SUBS.map(([k,l])=>`<div class="row"><span>${l}</span>${bubbles(k,D.subs[k]||0)}</div>`).join('')}</div></details>
  <label class="lbl" for="note" style="margin-top:12px">Private note to self</label><textarea id="note" maxlength="300" placeholder="third stall, NOT the first one…">${esc(D.note)}</textarea></div>
