@@ -4,12 +4,6 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Gaegu:wght@700&family=Nunito:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
-/* VOICE occasion: a goofy campus zine
-   IDEA a doodled-on student planner / treasure map of campus thrones
-   PICTURE hand-drawn USC campus map with score pins; Sir Flushington mascot reacting to ratings
-   COLOUR cream paper, cardinal #990000, gold #ffcc00, poop brown accent
-   TYPE Fredoka display + Nunito text + Gaegu for scribbled notes
-   LAYOUT laptop: title + search over map beside Throne of the Week; phone: stacked title, map, list */
 :root{color-scheme:light dark;--bg:light-dark(#fff4dc,#1b0d0d);--card:light-dark(#fffdf6,#2a1414);--ink:light-dark(#2b1010,#fbeed6);--muted:light-dark(#76523f,#cfae93);--red:#990000;--redtx:light-dark(#990000,#ff8a7a);--gold:#ffcc00;--goldsoft:light-dark(#ffe98a,#5a4710);--brown:#8a5a2b;--line:light-dark(#2b1010,#fbeed6);--paper2:light-dark(#ffeec4,#331a17)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -142,7 +136,7 @@ footer{color:var(--muted);font-size:.9rem;text-align:center}
 
 <header class="top"><div class="wrap" id="hdr"></div></header>
 <main id="app"></main>
-<footer class="band"><div class="wrap scrib">Made with love and fiber 💩 · Not affiliated with USC · Bathrooms sourced from r/USC threads (2019–2026) and USC’s all-gender restroom list; details may be out of date</div></footer>
+<footer class="band"><div class="wrap scrib">Not affiliated with USC · Bathrooms sourced from r/USC threads (2019–2026) and USC’s all-gender restroom list; details may be out of date</div></footer>
 <dialog id="dlg"><div class="card" id="dlgBody"></div></dialog>
 <dialog id="emailDlg"><div class="card" id="emailBody"></div></dialog>
 <div class="toast" id="toast" hidden></div>
@@ -150,9 +144,9 @@ footer{color:var(--muted);font-size:.9rem;text-align:center}
 <script>
 {
 const CAMPUSES=[
- {slug:'usc',name:'USC',full:'University of Southern California',domains:['usc.edu'],live:true,colors:['#990000','#ffcc00'],tag:'Fight On (and Flush)'},
- {slug:'ucla',name:'UCLA',full:'Across town',domains:['ucla.edu'],live:false,colors:['#2774ae','#ffd100'],tag:'Coming soon (no rush)'},
- {slug:'stanford',name:'Stanford',full:'The Farm',domains:['stanford.edu'],live:false,colors:['#8c1515','#ffffff'],tag:'Coming soon'},
+ {slug:'usc',name:'USC',full:'University of Southern California',domains:['usc.edu'],live:true,colors:['#990000','#ffcc00'],tag:'Open'},
+ {slug:'ucla',name:'UCLA',full:'University of California, Los Angeles',domains:['ucla.edu'],live:false,colors:['#2774ae','#ffd100'],tag:'Coming soon'},
+ {slug:'stanford',name:'Stanford',full:'Stanford University',domains:['stanford.edu'],live:false,colors:['#8c1515','#ffffff'],tag:'Coming soon'},
  {slug:'berkeley',name:'Berkeley',full:'UC Berkeley',domains:['berkeley.edu'],live:false,colors:['#003262','#fdb515'],tag:'Coming soon'},
  {slug:'nyu',name:'NYU',full:'New York University',domains:['nyu.edu'],live:false,colors:['#57068c','#ffffff'],tag:'Coming soon'}];
 /* Data: shit-list/reports/Best USC bathrooms.md (r/USC threads 2019–2026 + USC FMS all-gender layer, 2023). acc stays 0 until checked on site; '?' = unknown. */
@@ -172,89 +166,89 @@ zhs:{n:'Zumberge',s:'Zumberge',x:281,y:300,w:58,h:22},fertitta:{n:'Fertitta Hall
 vpd:{n:'Dauterive (VPD)',s:'VPD',x:423,y:314,w:58,h:22},mhp:{n:'Mudd Hall (MHP)',s:'Mudd Hall',x:244,y:328,w:58,h:22},
 jkp:{n:'Popovich (JKP)',s:'Popovich',x:486,y:331,w:58,h:22}};
 const SPOTS=[
- ['b1','adm','Bovard lobby all-gender single','1','all',1,0,1,'“The single, lockable bathroom in the lobby.” Skip the men’s room.'],
- ['b2','adm','Auditorium-side restrooms','1','mw','?',0,0,'Huge regular bathrooms that are usually dead. Bovard is closed like half the time.'],
- ['b3','adm','Bovard tower','?','u','?',0,0,'“Up in the Bovard tower.” Admin side: a guard once told a student it was staff only.'],
- ['k1','kdc','KDC 283 all-gender','2','all',1,0,1,'Single-person, gender neutral. Amazing. Clean. Safe haven.'],
- ['k2','kdc','Top (3rd) floor','3','u','?',0,0,'“Very clean” (2024). A 2019 student called top-floor gender-neutral rooms “prime”; none are in the official data.'],
- ['sc1','sca','SCI restrooms','?','mw','?',0,0,'Shorter toilets, more ergonomic. Stupid pretty. TP: softest (2025) or paper thin (2026). BYOP.'],
- ['sc2','sca','SCA east-facing restrooms, floors 2–3','2','mw','?',0,0,'Also try the soundstage buildings.'],
- ['sc4','sca','SCA 4th floor','4','mw','?',0,0,'Approved by a certified public-restroom hater.'],
- ['scl','sca','SCI L182 all-gender (basement)','LL','all',1,0,1,'The gender-neutral one in the SCI basement.'],
- ['w1','wph','WPH upper floors (580 / 582)','5','all',1,0,1,'Skip the basement and first two floors. A guy who avoids the freshman dorms goes here.'],
- ['w2','wph','WPH 1st floor','1','u','?',0,0,'“First floor of wph.” Named in 2022 and 2024.'],
- ['tp1','thh','THH 100 / 183A-B office singles','1','all',1,0,1,'So nice there’s a sign asking you not to take too long.'],
- ['tp2','thh','THH 283A-B / 383A-B singles','2','all',1,0,1,'Language offices, 2nd floor (283A-B); 383A-B on fl 3 per FMS. Usually occupied.'],
- ['tpb','thh','Basement, by the elevator','B','u','?',0,0,'Literally as soon as you exit the elevator.'],
- ['tpm','thh','Main 1st-floor restrooms','1','mw','?',0,0,'Women’s: “THE WORSTTTT.” Usually empty mid-class, though.'],
- ['dhb','doheny','Basement, by the Holocaust archives','B','mw','?',0,0,'The loneliest, maybe a little haunted. Water refill at the stairs. Bring your ID.'],
- ['dh1','doheny','114C / 114D singles','1','all',1,0,1,'Scan your student ID to get into the building.'],
- ['vp1','vpd','Basement / bottom floor','B','u','?',0,0,'Bottom floor, named in 2022, 2025 and 2026. The whole building “feels luxurious.”'],
- ['vp2','vpd','Upper floors (not the 1st)','2','u','?',0,0,'“VPD except 1st floor (MY FAVORITE).”'],
- ['tc4','tcc','4th floor single, above Admissions','4','all',1,0,1,'Private & large. No one hardly goes there.'],
- ['tcb','tcc','Ballroom level (“RTCC basement”)','LL','mw','?',0,0,'About 30 stalls. ALWAYS clean and empty.'],
- ['tc3','tcc','3rd floor','3','u','?',0,0,'Motion-sensor lights. Take a long one and you’re in the dark.'],
- ['tc2','tcc','TCC 287 all-gender','2','all',1,0,1,'The one on the official map.'],
- ['vg1','village','Public restroom, between Amazon lockers & Credit Union','1','u','?',0,0,'Open to the public. Looks like a storefront. “Absolute life saver.”'],
- ['vg2','village','Trader Joe’s','1','u','?',0,0,'Two restrooms, right of the dairy case. Sometimes a line.'],
- ['vg3','village','Residential lobby restroom','1','u','?',0,0,'Really nice big bathroom. A resident has to open the door.'],
- ['h1','her','Lower level (L183/L191/L192); or go in and right','L','all',1,0,1,'Hardly anyone uses them. Even the staff use a different one.'],
- ['z1','zhs','Basement (first Trousdale door, down and around)','B','u','?',0,0,'Never anyone there. No heat: about 60° in winter.'],
- ['a1','ann','Wallis Annenberg Hall 3rd floor','3','u','?',0,0,'“Best one so far,” rated 8.1. ANN also has fold-down tables.'],
- ['an4','ann','Wallis Annenberg Hall 4th floor','4','u','?',0,0,'“Why did you give up Annenberg 4th floor :(”'],
- ['as1','asc','ASC 3rd-floor office singles (384/385)','3','all',1,0,1,'Where the offices are. Skip the 2nd floor.'],
- ['ff5','fertitta','5th floor','5','u','?',0,0,'Average TP, but always empty.'],
- ['ffx','fertitta','Fertitta restrooms (floor not given)','?','mw','?',0,0,'Lots of stalls and pretty clean.'],
- ['r1','rth','Restrooms behind the dining area','1','u','?',0,0,'Where deliveries go. New, clean and spacious.'],
- ['o1','ohe','OHE singles (280 / 381 / 581 / 582A)','2','all',1,0,1,'Higher floor = just you. Door gap at the bottom: loud poopers beware.'],
- ['mr1','mrf','MRF upper floors (351)','3','all',1,0,1,'A nice, quiet, private moment.'],
- ['mc1','mcb','Michelson (MCB)','?','u','?',0,0,'“MCB top tier.”'],
- ['u1','stu','Student Union basement','B','u','?',0,0,'Never anyone there.'],
- ['sgu','sgm','SGM upper floors','3','u','?',0,0,'All offices, cleared out by 4pm.'],
- ['kp1','kap','KAP 3rd / 4th floors','3','u','?',0,0,'God tier for how shit the building is. Not the 1st floor.'],
- ['hd1','hed','HED 200 / 201 singles','2','all',1,0,1,'Clean private ones on the 2nd floor.'],
- ['ah1','ahf','AHF 1st floor, near the auditorium','1','all',1,0,1,'Private, with your own granite countertop sink.'],
- ['oc1','occ','Catholic Center, behind Ministry of Coffee','1','u','?',0,0,'Its own entrance from outdoors, straight to the throne.'],
- ['m1','mhp','MHP 115 single','1','all',1,0,1,'“Mudd Hall first floor bathroom.” That’s the whole review.'],
- ['lyb','lyon','PE building basement','B','u','?',0,0,'Quietest ever known to mankind, once the sun has set.'],
- ['lvx','leavey','Leavey restrooms','?','mw','?',0,0,'Sticky, dirty, and always someone in there already.'],
- ['j1','jkp','Popovich 1st / 2nd floor','1','mw','?',0,0,'Lock mechanism doesn’t even work. Filled with fear and doom.'],
- ['x1','dmc','Medicine Crow Center (ex-VKC)','1','w','?',0,0,'Dirty and crammed in the women’s room (2019).']
+ ['b1','adm','Bovard lobby all-gender single','1','all',1,0,1,'my peaceful shits in the single, lockable bathroom in the lobby of Bovard'],
+ ['b2','adm','Auditorium-side restrooms','1','mw','?',0,0,'Also has huge regular bathrooms that are usually dead.'],
+ ['b3','adm','Bovard tower','?','u','?',0,0,'Up in the Bovard tower'],
+ ['k1','kdc','KDC 283 all-gender','2','all',1,0,1,'Kaufman dance school, second floor, single-person gender neutral bathrooms. Amazing. Clean. Safe haven.'],
+ ['k2','kdc','Top (3rd) floor','3','u','?',0,0,'Kaufman 3rd floor very clean'],
+ ['sc1','sca','SCI restrooms','?','mw','?',0,0,'bathrooms in SCA/SCB/SCI are always clean and the toilets are shorter so they\'re much more ergonomic'],
+ ['sc2','sca','SCA east-facing restrooms, floors 2–3','2','mw','?',0,0,'Also usually the eastern-facing bathrooms on the 2nd and 3rd floors, and bathrooms in soundstage buildings'],
+ ['sc4','sca','SCA 4th floor','4','mw','?',0,0,'SCA. Especially 4th floor. Xoxo, I am a certified public restroom hater.'],
+ ['scl','sca','SCI L182 all-gender (basement)','LL','all',1,0,1,'Gender neutral bathroom in the SCI basement'],
+ ['w1','wph','WPH upper floors (580 / 582)','5','all',1,0,1,'Go to the quieter floors of WPH. So, essentially everything past the Basement and the first two floors.'],
+ ['w2','wph','WPH 1st floor','1','u','?',0,0,'first floor of wph'],
+ ['tp1','thh','THH 100 / 183A-B office singles','1','all',1,0,1,'the bathroom is so nice that they literally had to put up a sign that said to be mindful of other people and not take too long.'],
+ ['tp2','thh','THH 283A-B / 383A-B singles','2','all',1,0,1,'For private bathrooms go to THH, language offices on both 1st and second floor.'],
+ ['tpb','thh','Basement, by the elevator','B','u','?',0,0,'Basement at THH. Literally as soon as you exit the elevator'],
+ ['tpm','thh','Main 1st-floor restrooms','1','mw','?',0,0,'THH first floor women\'s is THE WORSTTTT.'],
+ ['dhb','doheny','Basement, by the Holocaust archives','B','mw','?',0,0,'Doheny\'s basement bathrooms are the loneliest for sure…and maybe a little bit haunted too'],
+ ['dh1','doheny','114C / 114D singles','1','all',1,0,1,''],
+ ['vp1','vpd','Basement / bottom floor','B','u','?',0,0,'VPD basement'],
+ ['vp2','vpd','Upper floors (not the 1st)','2','u','?',0,0,'VPD except 1st floor (MY FAVORITE)'],
+ ['tc4','tcc','4th floor single, above Admissions','4','all',1,0,1,'There is a single person bathroom on the 4th floor above admissions center/TCC. Private & large!'],
+ ['tcb','tcc','Ballroom level (“RTCC basement”)','LL','mw','?',0,0,'RTCC basement where the ballroom is. ALWAYS clean and empty, about 30 stalls all ripe for the picking.'],
+ ['tc3','tcc','3rd floor','3','u','?',0,0,'My go to spot was 3rd floor of the campus center. Convenient, usually quiet, and always clean'],
+ ['tc2','tcc','TCC 287 all-gender','2','all',1,0,1,''],
+ ['vg1','village','Public restroom, between Amazon lockers & Credit Union','1','u','?',0,0,'There is a bathroom right next to the USC credit union. It looks like a storefront almost, but it\'s not'],
+ ['vg2','village','Trader Joe’s','1','u','?',0,0,'Trader Joe\'s has two bathrooms, right of the dairy case. Sometimes they have a line.'],
+ ['vg3','village','Residential lobby restroom','1','u','?',0,0,'the lobby has a really nice big bathroom. u just need someone to open the main door to the building for you since ur ID won\'t unlock it'],
+ ['h1','her','Lower level (L183/L191/L192); or go in and right','L','all',1,0,1,'Hardly anyone uses them except for the employees in Heritage Hall and even they use a different one.'],
+ ['z1','zhs','Basement (first Trousdale door, down and around)','B','u','?',0,0,'They never had anyone in them, and they are always super clean.'],
+ ['a1','ann','Wallis Annenberg Hall 3rd floor','3','u','?',0,0,'Annenburg (ANN) 3rd floor best one so far 8.1'],
+ ['an4','ann','Wallis Annenberg Hall 4th floor','4','u','?',0,0,'Annenberg 3rd and 4th floor are solid choices depending on the time of day.'],
+ ['as1','asc','ASC 3rd-floor office singles (384/385)','3','all',1,0,1,'old annenberg building, third floor where the offices are. They have single/private bathrooms there lol'],
+ ['ff5','fertitta','5th floor','5','u','?',0,0,'Fertitta 5th floor - avg toilet paper but always empty'],
+ ['ffx','fertitta','Fertitta restrooms (floor not given)','?','mw','?',0,0,'Fertitta Hall. Lots of stalls and pretty clean.'],
+ ['r1','rth','Restrooms behind the dining area','1','u','?',0,0,'Go-to for me is RTH (the bathroom behind the bustling dining area, where deliveries go). Convenient spot and low-traffic'],
+ ['o1','ohe','OHE singles (280 / 381 / 581 / 582A)','2','all',1,0,1,'OHE: there is one private bathroom on each floor I believe'],
+ ['mr1','mrf','MRF upper floors (351)','3','all',1,0,1,''],
+ ['mc1','mcb','Michelson (MCB)','?','u','?',0,0,'MCB top tier'],
+ ['u1','stu','Student Union basement','B','u','?',0,0,'Basement of Student Union, never anyone there'],
+ ['sgu','sgm','SGM upper floors','3','u','?',0,0,'No better spot since upper floors are all just offices that are cleared out by 4pm'],
+ ['kp1','kap','KAP 3rd / 4th floors','3','u','?',0,0,'3rd and 4th floors are good'],
+ ['hd1','hed','HED 200 / 201 singles','2','all',1,0,1,'There\'s also clean private ones on the 2nd floor of the Petroleum Engineering building'],
+ ['ah1','ahf','AHF 1st floor, near the auditorium','1','all',1,0,1,'AHF first floor near the auditorium. Private bathroom with your own granite countertop sink'],
+ ['oc1','occ','Catholic Center, behind Ministry of Coffee','1','u','?',0,0,'Catholic student center behind ministry of coffee. There\'s even an entrance from outdoors directly to the throne.'],
+ ['m1','mhp','MHP 115 single','1','all',1,0,1,'Mudd Hall First floor bathroom'],
+ ['lyb','lyon','PE building basement','B','u','?',0,0,'The basement of the PE building features some of the quietest bathrooms ever known to mankind.'],
+ ['lvx','leavey','Leavey restrooms','?','mw','?',0,0,'Avoid leavey it\'s all sorts of sticky and dirty and everyone using it every 5 minutes or so.'],
+ ['j1','jkp','Popovich 1st / 2nd floor','1','mw','?',0,0,'Marshall restrooms suck first and second floor on popovich lock mechanism doesn\'t even work.'],
+ ['x1','dmc','Medicine Crow Center (ex-VKC)','1','w','?',0,0,'VKC bathrooms are terrible. They\'re dirty and crammed in the womens room.']
 ].map(a=>({id:a[0],b:a[1],name:a[2],floor:a[3],g:a[4],stalls:a[5],acc:!!a[6],single:!!a[7],quirk:a[8],campus:'usc'}));
 /* Placeholder spots from the first version, kept so saved ratings still open. Hidden from lists and the map. */
 const RETIRED=[
- ['v1','village','Level 2, by the study lounge','2','all',1,1,1,'Smells like new construction and ambition.'],
- ['v2','village','Food hall restrooms','1','m',4,1,0,'High traffic. Godspeed.'],
- ['l1','lyon','Locker room','1','w',6,1,0,'Post-workout chaos, legendary water pressure.'],
- ['l2','lyon','Lobby single','1','all',1,1,1,'Single-stall. Lock works. Usually.'],
- ['a2','ann','Ground floor','1','m',3,0,0,'In and out. No questions asked.'],
- ['t1','tcc','By the food court','1','w',6,1,0,'Lunch rush = line out the door.'],
- ['d1','doheny','Ground floor','1','m',4,0,0,'Gothic architecture, modern plumbing.'],
- ['d2','doheny','2nd floor, by the reading room','2','w',3,0,0,'Like going in a cathedral. Reverent.'],
- ['th2','thh','3rd floor','3','w',3,1,0,'The secret humanities stash.'],
- ['s1','sgm','SGM 1st floor','1','all',2,1,0,'Built by engineers. Functional, unloved.'],
- ['s2','sgm','RTH 4th floor single','4','all',1,1,1,'Lockable, quiet, spotless (so far).'],
- ['j2','jkp','Basement','B','w',3,0,0,'Dim lighting. Mysterious vibes.'],
- ['c1','sca','Lobby','1','all',2,1,0,'Every visit feels like an establishing shot.'],
- ['c2','sca','3rd floor, by the edit bays','3','m',3,1,0,'Film students at 3am. You have been warned.'],
- ['f1','fertitta','1st floor','1','w',5,1,0,'Marble everywhere. Business school money.'],
- ['f2','fertitta','4th floor','4','all',1,1,1,'Executive-level throne.']
+ ['v1','village','Level 2, by the study lounge','2','all',1,1,1,''],
+ ['v2','village','Food hall restrooms','1','m',4,1,0,''],
+ ['l1','lyon','Locker room','1','w',6,1,0,''],
+ ['l2','lyon','Lobby single','1','all',1,1,1,''],
+ ['a2','ann','Ground floor','1','m',3,0,0,''],
+ ['t1','tcc','By the food court','1','w',6,1,0,''],
+ ['d1','doheny','Ground floor','1','m',4,0,0,''],
+ ['d2','doheny','2nd floor, by the reading room','2','w',3,0,0,''],
+ ['th2','thh','3rd floor','3','w',3,1,0,''],
+ ['s1','sgm','SGM 1st floor','1','all',2,1,0,''],
+ ['s2','sgm','RTH 4th floor single','4','all',1,1,1,''],
+ ['j2','jkp','Basement','B','w',3,0,0,''],
+ ['c1','sca','Lobby','1','all',2,1,0,''],
+ ['c2','sca','3rd floor, by the edit bays','3','m',3,1,0,''],
+ ['f1','fertitta','1st floor','1','w',5,1,0,''],
+ ['f2','fertitta','4th floor','4','all',1,1,1,'']
 ].map(a=>({id:a[0],b:a[1],name:a[2],floor:a[3],g:a[4],stalls:a[5],acc:!!a[6],single:!!a[7],quirk:a[8],campus:'usc'})).map(s=>({...s,retired:true,name:s.name+' (retired placeholder)'}));
 const RENAMED={'t2': 'tc4', 'lv1': 'lvx', 'lv2': 'lvx', 'th1': 'tpm'};
 const SP=Object.fromEntries([...SPOTS,...RETIRED].map(s=>[s.id,s]));
-const LBL=['Not rated','Biohazard','Crime scene','Emergency only','Sketchy','It’ll do','Respectable','Solid deuce','Hidden gem','Spa day','Ascended to the heavens'];
-const SUBS=[['clean','Cleanliness 🧼'],['priv','Privacy 🤫'],['tp','TP quality 🧻'],['peak','Peak-hour odds ⏰'],['vibes','Vibes ✨']];
-const TAGS=['hidden gem','echoey','bidet??','finals warzone','good signal','spa vibes','always occupied','mystery puddle'];
+const LBL=['Not rated','Terrible','Very bad','Bad','Poor','Okay','Decent','Good','Very good','Great','Excellent'];
+const SUBS=[['clean','Cleanliness 🧼'],['priv','Privacy 🤫'],['tp','TP quality 🧻'],['peak','Availability at busy times ⏰'],['vibes','Comfort ✨']];
+const TAGS=['clean','dirty','quiet','busy','single-stall','good TP','bad TP','out of order'];
 const G={all:'All-gender',m:'Men’s',w:'Women’s',mw:'Men’s & women’s',u:'Not specified'};
 const qq=t=>/^[“"]/.test(t)?t:'“'+t+'”';
 const stallTxt=s=>s.stalls==='?'?'Stalls: ?':s.stalls+' stall'+(s.stalls>1?'s':'');
 const floorTxt=s=>s.floor==='?'?'Floor ?':'Floor '+s.floor;
-const ADJ=['Phantom','Majestic','Sneaky','Golden','Cardinal','Midnight','Anxious','Royal','Tactical','Humble'];
-const NOUN=['Flusher','Plunger','Squatter','Deuce Lord','Throne Sitter','Paper Bandit','Bowl Whisperer','Stall Ranger'];
+
+
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const $=s=>document.querySelector(s);
 const clone=o=>JSON.parse(JSON.stringify(o));
-const genHandle=()=>ADJ[Math.random()*ADJ.length|0]+' '+NOUN[Math.random()*NOUN.length|0];
+const genHandle=()=>'User '+String(Math.random()*10000|0).padStart(4,'0');
 const blank=()=>({campus:null,email:null,handle:null,ratings:{},lists:[]});
 
 let S=blank(),db=null,uid=null,myRef=null,pub={},touched=false,syncNote='';
@@ -269,7 +263,7 @@ let saveT;
 function persist(){touched=true;try{localStorage.setItem('shitlist',JSON.stringify(S))}catch(e){}
  clearTimeout(saveT);saveT=setTimeout(()=>{if(myRef){const snap=clone(S);queueWrite('me',()=>myRef.set(snap))}},400)}
 function myPublic(){const items={};for(const[id,r]of Object.entries(S.ratings))if(r.public&&r.score)items[id]={score:r.score,text:r.text||'',tags:r.tags||[],subs:r.subs||{},at:r.last||Date.now()};return items}
-function syncPublic(){if(db&&uid){const body={handle:S.handle||'Anonymous Flusher',items:myPublic()};queueWrite('pub',()=>db.doc('reviews/'+uid).set(body))}}
+function syncPublic(){if(db&&uid){const body={handle:S.handle||'Anonymous',items:myPublic()};queueWrite('pub',()=>db.doc('reviews/'+uid).set(body))}}
 function allPub(){if(db&&uid)return pub;return{me:{handle:S.handle,items:myPublic()}}}
 function community(id){const rs=[];for(const[k,d]of Object.entries(allPub())){const it=d&&d.items&&(d.items[id]||Object.keys(RENAMED).filter(o=>RENAMED[o]===id).map(o=>d.items[o]).find(Boolean));if(it&&+it.score>=1&&+it.score<=10)rs.push({uid:k,handle:d.handle,...it})}rs.sort((a,b)=>(b.at||0)-(a.at||0));const avg=rs.length?rs.reduce((s,r)=>s+ +r.score,0)/rs.length:0;return{rs,avg}}
 
@@ -278,11 +272,11 @@ async function boot(){
  const[d,u]=await Promise.all([use('db'),use('user')]);if(!d||!u)return;
  const id=await u.id();if(!id)return;
  db=d;uid=id;myRef=db.doc('data/users/'+uid+'/state');
- const t=setTimeout(()=>{syncNote='Your saved thrones are taking a while to load…';render()},10000);
+ const t=setTimeout(()=>{syncNote='Your saved data is taking a while to load…';render()},10000);
  try{const snap=await myRef.get();clearTimeout(t);syncNote='';
   if(snap.exists&&!touched){S={...blank(),...snap.data()};const mg=migrate(S);try{localStorage.setItem('shitlist',JSON.stringify(S))}catch(e){}if(mg){persist();syncPublic()}}
   else if(!snap.exists&&(S.email||Object.keys(S.ratings).length))persist();
- }catch(e){clearTimeout(t);syncNote='Couldn’t reach your saved thrones. Changes stay on this device for now.'}
+ }catch(e){clearTimeout(t);syncNote='Couldn’t reach your saved data. Changes stay on this device for now.'}
  const pt=setTimeout(()=>{},10000);
  db.collection('reviews').onSnapshot(s=>{clearTimeout(pt);const p={};s.docs.forEach(x=>{p[x.id]=x.data()});pub=p;render(true);if($('#dlg').open)renderReviews()},()=>{clearTimeout(pt)});
  route();
@@ -295,7 +289,7 @@ function mood(v){return!v?'meh':v<=2?'sick':v<=4?'sad':v<=6?'meh':v<=9?'happy':'
 function mascot(m='happy',size=120){
  const mouth={sick:'<path d="M50 74 q10 -8 20 0" fill="none" stroke="#2b1010" stroke-width="3" stroke-linecap="round"/><text x="78" y="56" font-size="14">🤢</text>',sad:'<path d="M50 76 q10 -7 20 0" fill="none" stroke="#2b1010" stroke-width="3" stroke-linecap="round"/><circle cx="74" cy="66" r="2.5" fill="#6cc3ff"/>',meh:'<path d="M50 73 h20" stroke="#2b1010" stroke-width="3" stroke-linecap="round"/>',happy:'<path d="M48 70 q12 12 24 0" fill="none" stroke="#2b1010" stroke-width="3" stroke-linecap="round"/>',ecstatic:'<path d="M46 68 q14 20 28 0 z" fill="#990000" stroke="#2b1010" stroke-width="3"/><text x="2" y="30" font-size="16">✨</text><text x="96" y="40" font-size="14">✨</text>'}[m];
  const eyes=m==='ecstatic'?'<path d="M44 62 l6 -5 l6 5 M64 62 l6 -5 l6 5" fill="none" stroke="#2b1010" stroke-width="3" stroke-linecap="round"/>':m==='sick'?'<path d="M45 57 l8 8 M53 57 l-8 8 M67 57 l8 8 M75 57 l-8 8" stroke="#2b1010" stroke-width="3" stroke-linecap="round"/>':'<circle cx="50" cy="61" r="4.5" fill="#2b1010"/><circle cx="70" cy="61" r="4.5" fill="#2b1010"/><circle cx="51.5" cy="59.5" r="1.5" fill="#fff"/><circle cx="71.5" cy="59.5" r="1.5" fill="#fff"/>';
- return `<svg viewBox="0 0 120 150" width="${size}" height="${size*1.25}" role="img" aria-label="Sir Flushington, a toilet in a Trojan-style helmet, looking ${m}">
+ return `<svg viewBox="0 0 120 150" width="${size}" height="${size*1.25}" role="img" aria-label="Toilet mascot, looking ${m}">
  <path d="M36 30 Q52 -6 96 10 Q86 14 80 22 Q72 18 64 26 Q56 20 50 30 Z" fill="#990000" stroke="#2b1010" stroke-width="3" stroke-linejoin="round"/>
  <path d="M48 26 Q66 8 90 12 M54 28 Q68 16 84 18" fill="none" stroke="#ffcc00" stroke-width="2"/>
  <path d="M26 48 Q26 20 60 20 Q94 20 94 48 Z" fill="#ffcc00" stroke="#2b1010" stroke-width="3"/>
@@ -322,7 +316,7 @@ function route(){
  if(!h){if(S.campus&&CAMPUSES.find(c=>c.slug===S.campus&&c.live)){location.replace('#'+S.campus);return}cur.campus=null;cur.view='pick';return render()}
  if(h==='campuses'){cur.campus=null;cur.view='pick';return render()}
  const[slug,view]=h.split('-');const c=CAMPUSES.find(x=>x.slug===slug);
- if(!c||!c.live){cur.campus=null;cur.view='pick';render();if(c)toast(c.name+' isn’t live yet. Soon™');return}
+ if(!c||!c.live){cur.campus=null;cur.view='pick';render();if(c)toast(c.name+' isn’t available yet.');return}
  cur.campus=slug;cur.view=['ratings','lists'].includes(view)?view:'home';
  if(S.campus!==slug){S.campus=slug;persist()}
  render();
@@ -340,14 +334,14 @@ function render(soft){header();const a=$('#app');if(soft&&cur.view==='lists'&&do
 
 function vPick(){
  return `<section class="hero band"><div class="wrap"><div>
- <p class="scrib" style="color:var(--gold);margin:0">✦ a field guide to campus thrones ✦</p>
+ 
  <h1>Shit List</h1>
- <p>Rate every campus bathroom on a very serious 1–10 bubble scale. Keep a private ranking of your go-tos, your emergency backups, and the ones you’ll never visit again.</p>
+ <p>Rate campus bathrooms from 1 to 10 and keep private lists of your favorites.</p>
  <p class="scrib" style="color:var(--gold)">No sign-up needed to start rating ↓</p></div>
  <div class="masc">${mascot('ecstatic',200)}</div></div>${floaties(14)}</section>
  <section class="band"><div class="wrap"><h2 style="font-size:2rem">Pick your campus</h2>${squig(160,'#990000')}
- <div class="campuses">${CAMPUSES.map(c=>`<button class="card campus" data-campus="${c.slug}" ${c.live?'':'disabled'}>${c.live?'<span class="stamp">OPEN FOR BUSINESS</span>':''}<h3>${esc(c.name)}</h3><div class="sw">${c.colors.map(x=>`<i style="background:${x}"></i>`).join('')}</div><div class="note">${esc(c.full)}</div><div class="scrib" style="margin-top:6px;color:var(--redtx)">${esc(c.tag)}</div></button>`).join('')}</div>
- <p class="note" style="margin-top:18px">USC students can go straight to <a href="#usc">#usc</a>. Bookmark it for emergencies.</p></div></section>`}
+ <div class="campuses">${CAMPUSES.map(c=>`<button class="card campus" data-campus="${c.slug}" ${c.live?'':'disabled'}>${c.live?'<span class="stamp">Open</span>':''}<h3>${esc(c.name)}</h3><div class="sw">${c.colors.map(x=>`<i style="background:${x}"></i>`).join('')}</div><div class="note">${esc(c.full)}</div><div class="scrib" style="margin-top:6px;color:var(--redtx)">${esc(c.tag)}</div></button>`).join('')}</div>
+ <p class="note" style="margin-top:18px">USC students can go straight to <a href="#usc">#usc</a>.</p></div></section>`}
 
 function filtered(){const q=cur.q.trim().toLowerCase();return SPOTS.filter(s=>s.campus===cur.campus).filter(s=>!cur.bfilter||s.b===cur.bfilter).filter(s=>!q||(s.name+' '+B[s.b].n+' '+s.quirk).toLowerCase().includes(q)).filter(s=>{const r=S.ratings[s.id];switch(cur.chip){case'single':return s.single;case'acc':return s.acc;case'allg':return s.g==='all';case'mine':return!!r;case'un':return!r;default:return true}})}
 function vMap(){
@@ -357,15 +351,15 @@ function vMap(){
  <rect x="16" y="96" width="568" height="262" rx="14" fill="url(#grass)"/>
  <path d="M10 88 C150 80 450 96 590 86" stroke="var(--line)" stroke-width="5" fill="none" stroke-dasharray="1 0"/><text x="22" y="82" font-family="Gaegu,cursive" font-size="17" fill="var(--muted)">Jefferson Blvd</text>
  <path d="M362 92 C358 180 366 260 360 366" stroke="var(--gold)" stroke-width="10" fill="none" stroke-linecap="round" opacity=".8"/><text x="368" y="250" font-family="Gaegu,cursive" font-size="16" fill="var(--muted)" transform="rotate(-90 368 250)">Trousdale Pkwy</text>
- <g transform="translate(360 330)"><path d="M0 -14 l4 9 l10 1 l-8 6 l3 10 l-9 -6 l-9 6 l3 -10 l-8 -6 l10 -1z" fill="var(--gold)" stroke="var(--line)" stroke-width="2"/></g><text x="300" y="352" font-family="Gaegu,cursive" font-size="15" fill="var(--muted)">← meet here, poop elsewhere</text>
- <text x="530" y="40" font-size="28">🧭</text><text x="20" y="372" font-family="Gaegu,cursive" font-size="15" fill="var(--muted)">not to scale · drawn by a raccoon</text>`;
+ <g transform="translate(360 330)"><path d="M0 -14 l4 9 l10 1 l-8 6 l3 10 l-9 -6 l-9 6 l3 -10 l-8 -6 l10 -1z" fill="var(--gold)" stroke="var(--line)" stroke-width="2"/></g>
+ <text x="530" y="40" font-size="28">🧭</text><text x="20" y="372" font-family="Gaegu,cursive" font-size="15" fill="var(--muted)">not to scale</text>`;
  let top='';for(const[k,b]of Object.entries(B)){const best=myBest(k);const sel=cur.bfilter===k;const cx=b.x+b.w-3,cy=b.y-1;
   s+=`<g class="pin" data-b="${k}" tabindex="0" role="button" aria-label="${esc(b.n)}${best?', your best '+best:''}"><title>${esc(b.n)}</title><rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="8" fill="${sel?'#990000':'var(--card)'}" stroke="var(--line)" stroke-width="2.5" transform="rotate(${(b.x%5)-2} ${b.x+b.w/2} ${b.y+b.h/2})"/>
   <text x="${b.x+b.w/2}" y="${b.y+b.h/2+4}" text-anchor="middle" font-family="Fredoka,sans-serif" font-weight="600" font-size="10.5" fill="${sel?'#fff':'var(--ink)'}">${esc(b.s||b.n)}</text></g>`;
   if(best)top+=`<g pointer-events="none"><circle cx="${cx}" cy="${cy}" r="8" fill="#ffcc00" stroke="var(--line)" stroke-width="2"/><text x="${cx}" y="${cy+3.5}" text-anchor="middle" font-family="Fredoka,sans-serif" font-weight="700" font-size="10" fill="#2b1010">${best}</text></g>`}
  return s+top+'</svg>'}
 function spotCard(s){const r=S.ratings[s.id];const c=community(s.id);
- return `<button class="card spot" data-spot="${s.id}"><span class="bld">${esc(B[s.b].n)} · ${esc(floorTxt(s))}</span><h3>${esc(s.name)}</h3><span class="scrib" style="font-size:1.1rem">${esc(qq(s.quirk))}</span>
+ return `<button class="card spot" data-spot="${s.id}"><span class="bld">${esc(B[s.b].n)} · ${esc(floorTxt(s))}</span><h3>${esc(s.name)}</h3>${s.quirk?`<span class="scrib" style="font-size:1.1rem">${esc(qq(s.quirk))}</span>`:''}
  <span class="meta"><b>${G[s.g]}</b><b>${stallTxt(s)}</b>${s.acc?'<b>♿ accessible</b>':''}${s.single?'<b>🔒 single</b>':''}</span>
  <span class="scorerow"><span class="myscore">${r?`<span class="blob">${r.score}</span><span>${esc(LBL[r.score])}</span>`:'<span class="blob none">?</span><span class="note">Not rated by you</span>'}</span><span class="comm">${c.rs.length?`👥 ${c.avg.toFixed(1)} (${c.rs.length})`:''}</span></span></button>`}
 function vHome(){
@@ -375,42 +369,42 @@ function vHome(){
  const chips=[['all','All'],['mine','Rated by me'],['un','Unrated'],['single','🔒 Single-stall'],['allg','All-gender']];
  return `<section class="band"><div class="wrap">
  ${syncNote?`<p class="note">${esc(syncNote)}</p>`:''}
- <h1 style="font-size:clamp(2.2rem,5vw,3.4rem)">Every throne at ${esc(c.name)}, <span style="color:var(--redtx)">ranked by you</span> 💩</h1>
+ <h1 style="font-size:clamp(2.2rem,5vw,3.4rem)">Bathrooms at ${esc(c.name)}</h1>
  <p class="scrib" style="margin:6px 0 0;color:var(--muted)">Tap a building on the map or a card below to rate it. Your scores are private unless you share them.</p>
  <div class="homegrid"><div class="card mapcard">${vMap()}</div>
  <div class="side">
-  <div class="card totw"><span class="crown" aria-hidden="true">👑</span><h3 style="font-size:1.4rem;margin-top:4px">Throne of the Week</h3>
-  ${t?`<p style="margin:6px 0"><b>${esc(t.s.name)}</b><br>${esc(B[t.s.b].n)}</p><p class="scrib" style="margin:0">👥 ${t.avg.toFixed(1)} avg from ${t.rs.length} public rating${t.rs.length>1?'s':''}</p><button class="btn red sm" style="margin-top:10px" data-spot="${t.s.id}">Pay respects</button>`:`<p class="scrib" style="margin:6px 0 0">The throne sits empty. Share a public rating to crown the first champion.</p>`}</div>
-  <div class="card"><h3 style="font-size:1.3rem">Your podium 🥇</h3>
-  ${mine.length?`<ol style="padding-left:20px;margin:8px 0 0">${mine.map(([id,r])=>`<li style="margin:4px 0"><a href="#" data-spot="${id}">${esc(SP[id].name)}</a> · <b>${r.score}</b> <span class="note">${esc(B[SP[id].b].n)}</span></li>`).join('')}</ol>`:`<div style="display:flex;gap:10px;align-items:center">${mascot('meh',60)}<p class="scrib" style="margin:0">Nothing rated yet. Sir Flushington is waiting.</p></div>`}</div>
+  <div class="card totw"><span class="crown" aria-hidden="true">👑</span><h3 style="font-size:1.4rem;margin-top:4px">Top rated</h3>
+  ${t?`<p style="margin:6px 0"><b>${esc(t.s.name)}</b><br>${esc(B[t.s.b].n)}</p><p class="scrib" style="margin:0">👥 ${t.avg.toFixed(1)} avg from ${t.rs.length} public rating${t.rs.length>1?'s':''}</p><button class="btn red sm" style="margin-top:10px" data-spot="${t.s.id}">View</button>`:`<p class="scrib" style="margin:6px 0 0">No public ratings yet.</p>`}</div>
+  <div class="card"><h3 style="font-size:1.3rem">Your top 3</h3>
+  ${mine.length?`<ol style="padding-left:20px;margin:8px 0 0">${mine.map(([id,r])=>`<li style="margin:4px 0"><a href="#" data-spot="${id}">${esc(SP[id].name)}</a> · <b>${r.score}</b> <span class="note">${esc(B[SP[id].b].n)}</span></li>`).join('')}</ol>`:`<div style="display:flex;gap:10px;align-items:center">${mascot('meh',60)}<p class="scrib" style="margin:0">Nothing rated yet.</p></div>`}</div>
  </div></div>
- <div class="toolbar"><input type="search" id="q" placeholder="🔍 Search thrones…" value="${esc(cur.q)}" aria-label="Search bathrooms">
+ <div class="toolbar"><input type="search" id="q" placeholder="🔍 Search bathrooms…" value="${esc(cur.q)}" aria-label="Search bathrooms">
  ${chips.map(([k,l])=>`<button class="chip ${cur.chip===k?'on':''}" data-chip="${k}">${l}</button>`).join('')}
  ${cur.bfilter?`<button class="chip on" data-clearb>📍 ${esc(B[cur.bfilter].n)} ✕</button>`:''}</div>
- <div class="spots" id="spots">${list.map(spotCard).join('')||`<div class="empty card" style="grid-column:1/-1"><span class="big">🧻</span><p class="scrib">No thrones match. Try fewer filters.</p></div>`}</div>
+ <div class="spots" id="spots">${list.map(spotCard).join('')||`<div class="empty card" style="grid-column:1/-1"><span class="big">🧻</span><p class="scrib">No bathrooms match. Try fewer filters.</p></div>`}</div>
  <h2 style="margin-top:40px;font-size:1.8rem">Campus leaderboard <span class="note" style="font-family:Nunito;font-weight:600">from public ratings</span></h2>
  <div class="card" style="margin-top:12px">${tops.length?`<ol style="margin:0;padding-left:22px">${tops.slice(0,10).map(x=>`<li style="margin:6px 0"><a href="#" data-spot="${x.s.id}">${esc(x.s.name)}</a> <span class="note">${esc(B[x.s.b].n)}</span> — <b>${x.avg.toFixed(1)}</b> <span class="note">(${x.rs.length})</span></li>`).join('')}</ol>`:`<p class="scrib" style="margin:0">No public ratings yet. Turn on “Share publicly” when you rate a spot and you’ll show up here.</p>`}</div>
  </div></section>`}
 
 function vRatings(){
  const c=campus();const rs=Object.entries(S.ratings).filter(([id])=>SP[id]&&SP[id].campus===c.slug);
- if(!rs.length)return `<section class="band"><div class="wrap"><div class="card empty">${mascot('meh',120)}<h2>You haven’t rated a single throne.</h2><p class="scrib">Go forth and plop. Then come back and judge.</p><a class="btn" href="#${c.slug}">🗺️ Explore thrones</a></div></div></section>`;
+ if(!rs.length)return `<section class="band"><div class="wrap"><div class="card empty">${mascot('meh',120)}<h2>You haven’t rated any bathrooms yet.</h2><a class="btn" href="#${c.slug}">🗺️ Explore</a></div></div></section>`;
  const avg=rs.reduce((s,[,r])=>s+r.score,0)/rs.length;const visits=rs.reduce((s,[,r])=>s+(r.visits||1),0);
  const byB={};rs.forEach(([id,r])=>{const b=SP[id].b;(byB[b]=byB[b]||[]).push(r.score)});const fav=Object.entries(byB).sort((a,b)=>b[1].reduce((x,y)=>x+y)/b[1].length-a[1].reduce((x,y)=>x+y)/a[1].length)[0];
  const srt={score:(a,b)=>b[1].score-a[1].score,recent:(a,b)=>(b[1].last||0)-(a[1].last||0),building:(a,b)=>B[SP[a[0]].b].n.localeCompare(B[SP[b[0]].b].n)}[cur.sort];rs.sort(srt);
  return `<section class="band"><div class="wrap"><h1 style="font-size:clamp(2.2rem,5vw,3.2rem)">My Ratings ⭐</h1><p class="scrib" style="margin:4px 0;color:var(--muted)">Private. Only you can see these unless you shared one.</p>
- <div class="stats"><div class="card stat"><b>${rs.length}</b>thrones judged</div><div class="card stat"><b>${avg.toFixed(1)}</b>your average</div><div class="card stat"><b>${visits}</b>logged visits 💩</div><div class="card stat"><b style="font-size:1.4rem">${esc(B[fav[0]].n)}</b>favorite building</div></div>
+ <div class="stats"><div class="card stat"><b>${rs.length}</b>rated</div><div class="card stat"><b>${avg.toFixed(1)}</b>your average</div><div class="card stat"><b>${visits}</b>visits logged</div><div class="card stat"><b style="font-size:1.4rem">${esc(B[fav[0]].n)}</b>favorite building</div></div>
  <div class="toolbar"><label for="sort" class="lbl" style="margin:0">Sort by</label><select id="sort" style="width:auto">${[['score','Score'],['recent','Most recent'],['building','Building']].map(([k,l])=>`<option value="${k}" ${cur.sort===k?'selected':''}>${l}</option>`).join('')}</select></div>
  <div class="ratings">${rs.map(([id,r])=>`<div class="card rrow" data-spot="${id}" role="button" tabindex="0"><span class="blob">${r.score}</span><div><b>${esc(SP[id].name)}</b> <span class="note">${esc(B[SP[id].b].n)}</span><div class="scrib" style="color:var(--redtx)">${esc(LBL[r.score])}${r.note?` · <span style="color:var(--ink)">${esc(r.note.slice(0,80))}</span>`:''}</div></div><span class="note" style="text-align:right">${r.visits||1} visit${(r.visits||1)>1?'s':''}${r.public?'<br>🌍 public':'<br>🔒 private'}</span></div>`).join('')}</div></div></section>`}
 
 function vLists(){
  const c=campus();
- if(!S.email)return `<section class="band"><div class="wrap"><div class="card empty">${mascot('happy',130)}<h2>Your lists live here</h2><p class="scrib">Top 5s, emergency backups, never-agains. All private.</p><button class="btn red" id="startList">📜 Start my Shit List</button><p class="note">We’ll ask for your school email so your lists follow you around.</p></div></div></section>`;
- return `<section class="band"><div class="wrap"><h1 style="font-size:clamp(2.2rem,5vw,3.2rem)">My Lists 📜</h1><p class="scrib" style="margin:4px 0;color:var(--muted)">Private, rankable, and judgmental. Drag to reorder.</p>
- <form id="newList" class="toolbar"><input type="text" id="newListName" maxlength="40" placeholder="New list name, e.g. “Dates I’d take here”" aria-label="New list name"><button class="btn" type="submit">➕ New list</button></form>
+ if(!S.email)return `<section class="band"><div class="wrap"><div class="card empty">${mascot('happy',130)}<h2>My Lists</h2><p class="scrib">Make private, ranked lists of bathrooms.</p><button class="btn red" id="startList">📜 Start a list</button><p class="note">You’ll need your school email to save lists.</p></div></div></section>`;
+ return `<section class="band"><div class="wrap"><h1 style="font-size:clamp(2.2rem,5vw,3.2rem)">My Lists 📜</h1><p class="scrib" style="margin:4px 0;color:var(--muted)">Private. Drag to reorder.</p>
+ <form id="newList" class="toolbar"><input type="text" id="newListName" maxlength="40" placeholder="New list name" aria-label="New list name"><button class="btn" type="submit">➕ New list</button></form>
  <div class="lists">${S.lists.map((l,li)=>`<div class="card list" data-list="${li}"><h3>${esc(l.name)} <span class="note" style="font-family:Nunito">(${l.items.length})</span><button class="mini" style="margin-left:auto" data-dellist="${li}" title="Delete list">${l._confirm?'Sure? 🗑️':'🗑️'}</button></h3>
- ${l.items.length?`<ol>${l.items.map((it,i)=>{const s=SP[it.spot];if(!s)return'';const r=S.ratings[it.spot];return `<li draggable="true" data-i="${i}"><span class="rank">${i+1}</span><div><button class="li-name" data-spot="${s.id}">${esc(s.name)}</button> <span class="note">${esc(B[s.b].n)}${r?' · '+r.score+'/10':''}</span><input type="text" class="li-note" data-note="${i}" maxlength="80" value="${esc(it.note||'')}" placeholder="add a scribble…" aria-label="Note for ${esc(s.name)}"></div><span><button class="mini" data-mv="-1" data-i="${i}" aria-label="Move up">⬆</button><button class="mini" data-mv="1" data-i="${i}" aria-label="Move down">⬇</button><button class="mini" data-rm="${i}" aria-label="Remove">✕</button></span></li>`}).join('')}</ol>`:`<p class="scrib" style="text-align:center">Emptier than Leavey at 8am on a Friday. 🧻</p>`}
- <select data-addto="${li}" aria-label="Add a spot to ${esc(l.name)}"><option value="">➕ Add a throne…</option>${SPOTS.filter(s=>s.campus===c.slug&&!l.items.some(x=>x.spot===s.id)).map(s=>`<option value="${s.id}">${esc(B[s.b].n)} · ${esc(s.name)}</option>`).join('')}</select></div>`).join('')}</div></div></section>`}
+ ${l.items.length?`<ol>${l.items.map((it,i)=>{const s=SP[it.spot];if(!s)return'';const r=S.ratings[it.spot];return `<li draggable="true" data-i="${i}"><span class="rank">${i+1}</span><div><button class="li-name" data-spot="${s.id}">${esc(s.name)}</button> <span class="note">${esc(B[s.b].n)}${r?' · '+r.score+'/10':''}</span><input type="text" class="li-note" data-note="${i}" maxlength="80" value="${esc(it.note||'')}" placeholder="add a note…" aria-label="Note for ${esc(s.name)}"></div><span><button class="mini" data-mv="-1" data-i="${i}" aria-label="Move up">⬆</button><button class="mini" data-mv="1" data-i="${i}" aria-label="Move down">⬇</button><button class="mini" data-rm="${i}" aria-label="Remove">✕</button></span></li>`}).join('')}</ol>`:`<p class="scrib" style="text-align:center">This list is empty.</p>`}
+ <select data-addto="${li}" aria-label="Add a spot to ${esc(l.name)}"><option value="">➕ Add a bathroom…</option>${SPOTS.filter(s=>s.campus===c.slug&&!l.items.some(x=>x.spot===s.id)).map(s=>`<option value="${s.id}">${esc(B[s.b].n)} · ${esc(s.name)}</option>`).join('')}</select></div>`).join('')}</div></div></section>`}
 
 /* ---------- spot modal ---------- */
 let D=null,curSpot=null;
@@ -418,40 +412,40 @@ function openSpot(id){const s=SP[id];if(!s)return;curSpot=id;const r=S.ratings[i
 function renderSpot(){
  const s=SP[curSpot],r=S.ratings[curSpot];const inLists=S.lists.filter(l=>l.items.some(i=>i.spot===curSpot));
  $('#dlgBody').innerHTML=`<button class="x" data-close aria-label="Close">✕</button>
- <div class="mhead"><div><span class="bld">${esc(B[s.b].n)} · ${esc(floorTxt(s))}</span><h2>${esc(s.name)}</h2><p class="scrib" style="margin:4px 0">${esc(qq(s.quirk))}</p><span class="meta"><b>${G[s.g]}</b><b>${stallTxt(s)}</b>${s.acc?'<b>♿ accessible</b>':''}${s.single?'<b>🔒 single</b>':''}</span></div><div id="mm">${mascot(mood(D.score),110)}</div></div>
- <div class="sec"><h3>Your verdict ${r?`<span class="note" style="font-family:Nunito">· ${r.visits||1} visit${(r.visits||1)>1?'s':''}</span>`:''}</h3>${bubbles('score',D.score,true)}<div class="blbl" id="lbl-score">${D.score?esc(LBL[D.score]):'Tap a bubble. Be honest.'}</div>
- <details ${Object.keys(D.subs).length?'open':''}><summary style="cursor:pointer;font-weight:800">Nitty-gritty scores (optional)</summary><div class="subs">${SUBS.map(([k,l])=>`<div class="row"><span>${l}</span>${bubbles(k,D.subs[k]||0)}</div>`).join('')}</div></details>
- <label class="lbl" for="note" style="margin-top:12px">Private note to self</label><textarea id="note" maxlength="300" placeholder="third stall, NOT the first one…">${esc(D.note)}</textarea></div>
+ <div class="mhead"><div><span class="bld">${esc(B[s.b].n)} · ${esc(floorTxt(s))}</span><h2>${esc(s.name)}</h2>${s.quirk?`<p class="scrib" style="margin:4px 0">${esc(qq(s.quirk))}</p>`:''}<span class="meta"><b>${G[s.g]}</b><b>${stallTxt(s)}</b>${s.acc?'<b>♿ accessible</b>':''}${s.single?'<b>🔒 single</b>':''}</span></div><div id="mm">${mascot(mood(D.score),110)}</div></div>
+ <div class="sec"><h3>Your rating ${r?`<span class="note" style="font-family:Nunito">· ${r.visits||1} visit${(r.visits||1)>1?'s':''}</span>`:''}</h3>${bubbles('score',D.score,true)}<div class="blbl" id="lbl-score">${D.score?esc(LBL[D.score]):'Tap a number to rate.'}</div>
+ <details ${Object.keys(D.subs).length?'open':''}><summary style="cursor:pointer;font-weight:800">Detailed scores (optional)</summary><div class="subs">${SUBS.map(([k,l])=>`<div class="row"><span>${l}</span>${bubbles(k,D.subs[k]||0)}</div>`).join('')}</div></details>
+ <label class="lbl" for="note" style="margin-top:12px">Private note</label><textarea id="note" maxlength="300" placeholder="Add a note…">${esc(D.note)}</textarea></div>
  <div class="sec"><label class="row2" style="cursor:pointer"><input type="checkbox" id="pubToggle" ${D.public?'checked':''} style="width:22px;height:22px"> <b>Share publicly</b> <span class="note">as ${esc(S.handle||'an anonymous handle')}</span></label>
- <div id="pubBox" ${D.public?'':'hidden'}><label class="lbl" for="rtext" style="margin-top:10px">Public review</label><textarea id="rtext" maxlength="500" placeholder="Tell the people what they need to know. No names, no photos of humans.">${esc(D.text)}</textarea><div class="tags">${TAGS.map(t=>`<button type="button" class="chip ${D.tags.includes(t)?'on':''}" data-tag="${esc(t)}">${esc(t)}</button>`).join('')}</div></div></div>
- <div class="sec row2"><button class="btn red" data-save>💩 Save my verdict</button>${r?`<button class="btn ghost sm" data-again>🔁 I went again</button><button class="btn ghost sm" data-forget>Forget I was here</button>`:''}</div>
+ <div id="pubBox" ${D.public?'':'hidden'}><label class="lbl" for="rtext" style="margin-top:10px">Public review</label><textarea id="rtext" maxlength="500" placeholder="Write a review. Don’t include names.">${esc(D.text)}</textarea><div class="tags">${TAGS.map(t=>`<button type="button" class="chip ${D.tags.includes(t)?'on':''}" data-tag="${esc(t)}">${esc(t)}</button>`).join('')}</div></div></div>
+ <div class="sec row2"><button class="btn red" data-save>Save</button>${r?`<button class="btn ghost sm" data-again>🔁 Log another visit</button><button class="btn ghost sm" data-forget>Delete rating</button>`:''}</div>
  <div class="sec"><h3>Lists</h3><div class="row2">${inLists.map(l=>`<span class="chip on">${esc(l.name)}</span>`).join('')}<select id="addList" style="width:auto"><option value="">➕ Add to a list…</option>${S.lists.filter(l=>!l.items.some(i=>i.spot===curSpot)).map(l=>`<option value="${S.lists.indexOf(l)}">${esc(l.name)}</option>`).join('')}<option value="new">✨ New list…</option></select></div>
  <form id="mNewList" class="row2" style="margin-top:8px" hidden><input type="text" id="mNewName" maxlength="40" placeholder="List name" style="max-width:260px" aria-label="New list name"><button class="btn sm" type="submit">Create + add</button></form></div>
  <div class="sec"><h3>Public reviews</h3><div id="revs"></div></div>`;
  renderReviews()}
-function renderReviews(){const el=$('#revs');if(!el)return;const c=community(curSpot);el.innerHTML=c.rs.length?`<p class="scrib" style="margin:0 0 6px">👥 ${c.avg.toFixed(1)} average from ${c.rs.length}</p>`+c.rs.map(r=>`<div class="rev"><div class="h"><span class="blob" style="width:34px;height:34px;font-size:1rem">${+r.score}</span>${esc(r.handle||'Anonymous Flusher')}${(r.uid===uid||r.uid==='me')?' <span class="note">(you)</span>':''}</div>${r.text?`<p>${esc(r.text)}</p>`:''}${(r.tags||[]).length?`<div class="tags">${r.tags.map(t=>`<span class="chip">${esc(t)}</span>`).join('')}</div>`:''}</div>`).join(''):`<p class="scrib" style="margin:0">No public reviews yet. Be the first to christen it.</p>`}
+function renderReviews(){const el=$('#revs');if(!el)return;const c=community(curSpot);el.innerHTML=c.rs.length?`<p class="scrib" style="margin:0 0 6px">👥 ${c.avg.toFixed(1)} average from ${c.rs.length}</p>`+c.rs.map(r=>`<div class="rev"><div class="h"><span class="blob" style="width:34px;height:34px;font-size:1rem">${+r.score}</span>${esc(r.handle||'Anonymous')}${(r.uid===uid||r.uid==='me')?' <span class="note">(you)</span>':''}</div>${r.text?`<p>${esc(r.text)}</p>`:''}${(r.tags||[]).length?`<div class="tags">${r.tags.map(t=>`<span class="chip">${esc(t)}</span>`).join('')}</div>`:''}</div>`).join(''):`<p class="scrib" style="margin:0">No public reviews yet.</p>`}
 function saveSpot(){
- if(!D.score){toast('Pick a bubble first, champ.');return false}
+ if(!D.score){toast('Pick a rating first.');return false}
  const old=S.ratings[curSpot];D.note=$('#note').value;const rt=$('#rtext');if(rt)D.text=rt.value;
  const wasPub=old&&old.public;
  if(D.public&&!S.handle)S.handle=genHandle();
  S.ratings[curSpot]={...D,visits:old?old.visits||1:1,history:[...(old&&old.history||[]),{s:D.score,at:Date.now()}].slice(-20),last:Date.now()};
  persist();if(D.public||wasPub)syncPublic();
  if(D.score===10)boom(36);else if(D.score<=2)boom(14,['🤢','💨','🪠']);else boom(10,['✨','💩']);
- toast(D.score===10?'ASCENDED. A throne for the ages. 👑':'Verdict saved. Privately. 🤫');return true}
+ toast('Rating saved.');return true}
 
 /* ---------- email gate ---------- */
 let pending=null,emailState='ask',emailDomain='';
 function requireEmail(next){if(S.email)return next();pending=next;emailState='ask';renderEmail();$('#emailDlg').showModal();setTimeout(()=>{const i=$('#em');i&&i.focus()},50)}
 function renderEmail(){
- $('#emailBody').innerHTML=`<button class="x" data-close-email aria-label="Close">✕</button>`+(emailState==='ask'?`<div style="text-align:center">${mascot('happy',90)}</div><h2 style="text-align:center">Lists need a home 🏠</h2><p style="text-align:center" class="scrib">Pop in your school email so your Shit List follows you around. No spam. Only plop.</p>
- <form id="emailForm"><label class="lbl" for="em">School email</label><input type="email" id="em" required placeholder="tommy@usc.edu" autocomplete="email"><p class="note" id="emErr" hidden style="color:var(--redtx)"></p><button class="btn red" style="margin-top:12px;width:100%;justify-content:center" type="submit">Let me in 🚽</button></form><p class="note" style="text-align:center">Prototype: we don’t send a magic link yet. @usc.edu emails go straight to USC.</p>`
- :`<h2>Hmm, ${esc(emailDomain)} isn’t on the Shit List yet</h2><p class="scrib">Pick from the campuses we’ve scouted so far:</p><div class="campuses">${CAMPUSES.map(c=>`<button class="card campus" data-pickc="${c.slug}" ${c.live?'':'disabled'}><h3>${esc(c.name)}</h3><div class="sw">${c.colors.map(x=>`<i style="background:${x}"></i>`).join('')}</div><div class="scrib" style="color:var(--redtx)">${esc(c.tag)}</div></button>`).join('')}</div><button class="btn ghost sm" style="margin-top:14px" data-back>← Use a different email</button>`)}
+ $('#emailBody').innerHTML=`<button class="x" data-close-email aria-label="Close">✕</button>`+(emailState==='ask'?`<div style="text-align:center">${mascot('happy',90)}</div><h2 style="text-align:center">Sign in</h2><p style="text-align:center" class="scrib">Enter your school email to save your lists.</p>
+ <form id="emailForm"><label class="lbl" for="em">School email</label><input type="email" id="em" required placeholder="you@usc.edu" autocomplete="email"><p class="note" id="emErr" hidden style="color:var(--redtx)"></p><button class="btn red" style="margin-top:12px;width:100%;justify-content:center" type="submit">Continue</button></form><p class="note" style="text-align:center">Prototype: we don’t send a magic link yet. @usc.edu emails go straight to USC.</p>`
+ :`<h2>${esc(emailDomain)} isn’t supported yet</h2><p class="scrib">Pick a campus:</p><div class="campuses">${CAMPUSES.map(c=>`<button class="card campus" data-pickc="${c.slug}" ${c.live?'':'disabled'}><h3>${esc(c.name)}</h3><div class="sw">${c.colors.map(x=>`<i style="background:${x}"></i>`).join('')}</div><div class="scrib" style="color:var(--redtx)">${esc(c.tag)}</div></button>`).join('')}</div><button class="btn ghost sm" style="margin-top:14px" data-back>← Use a different email</button>`)}
 function finishSignIn(email,slug){
  S.email=email;S.handle=S.handle||genHandle();
- if(!S.lists.length)S.lists=[{id:'top5',name:'🏆 My Top 5',items:[]},{id:'backup',name:'🚨 Emergency Backups',items:[]},{id:'never',name:'☠️ Never Again',items:[]}];
+ if(!S.lists.length)S.lists=[{id:'top5',name:'Top 5',items:[]},{id:'backup',name:'Backups',items:[]},{id:'never',name:'Avoid',items:[]}];
  persist();$('#emailDlg').close();boom(20);
- const c=CAMPUSES.find(x=>x.slug===slug);toast(slug==='usc'&&emailDomain.endsWith('usc.edu')?'USC email detected. Fight on and flush! ✌️':'Welcome to '+c.name+', '+S.handle+'!');
+ const c=CAMPUSES.find(x=>x.slug===slug);toast(slug==='usc'&&emailDomain.endsWith('usc.edu')?'Signed in with your USC email.':'Welcome to '+c.name+', '+S.handle+'!');
  const go=pending;pending=null;
  if(cur.campus!==slug){location.hash=slug+(cur.view==='lists'?'-lists':'')}else render();
  if(go)go();
@@ -470,8 +464,8 @@ document.addEventListener('click',e=>{
  if(t.classList.contains('bub')){const g=t.closest('.bubs');const n=+d.n;setBubs(g,n);t.classList.remove('pop');void t.offsetWidth;t.classList.add('pop');
   if(g.dataset.k==='score'){D.score=n;$('#lbl-score').textContent=LBL[n];$('#mm').innerHTML=mascot(mood(n),110);if(n===10)boom(12)}else if(D)D.subs[g.dataset.k]=n;return}
  if('save' in d){if(saveSpot()){$('#dlg').close();render()}return}
- if('again' in d){const r=S.ratings[curSpot];r.visits=(r.visits||1)+1;r.last=Date.now();persist();toast('Visit #'+r.visits+' logged. A regular! 💩');boom(8,['💩']);renderSpot();return}
- if('forget' in d){const was=S.ratings[curSpot]&&S.ratings[curSpot].public;delete S.ratings[curSpot];persist();if(was)syncPublic();$('#dlg').close();render();toast('Wiped from memory. Like it never happened.');return}
+ if('again' in d){const r=S.ratings[curSpot];r.visits=(r.visits||1)+1;r.last=Date.now();persist();toast('Visit #'+r.visits+' logged.');boom(8,['💩']);renderSpot();return}
+ if('forget' in d){const was=S.ratings[curSpot]&&S.ratings[curSpot].public;delete S.ratings[curSpot];persist();if(was)syncPublic();$('#dlg').close();render();toast('Rating deleted.');return}
  if(d.tag){const i=D.tags.indexOf(d.tag);i<0?D.tags.push(d.tag):D.tags.splice(i,1);t.classList.toggle('on');return}
  if(d.spot){e.preventDefault();openSpot(d.spot);return}
  if(t.id==='startList'){requireEmail(()=>{});return}
@@ -483,10 +477,10 @@ document.addEventListener('click',e=>{
 });
 let pendingEmail='';
 document.addEventListener('submit',e=>{e.preventDefault();const f=e.target;
- if(f.id==='emailForm'){const v=$('#em').value.trim().toLowerCase();const err=$('#emErr');if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)){err.hidden=false;err.textContent='That doesn’t look like an email. Try again, Trojan.';return}
+ if(f.id==='emailForm'){const v=$('#em').value.trim().toLowerCase();const err=$('#emErr');if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)){err.hidden=false;err.textContent='Enter a valid email address.';return}
   pendingEmail=v;emailDomain=v.split('@')[1];const c=CAMPUSES.find(x=>x.live&&x.domains.some(dm=>emailDomain===dm||emailDomain.endsWith('.'+dm)));
   if(c)finishSignIn(v,c.slug);else{emailState='pick';renderEmail()}return}
- if(f.id==='newList'){const n=$('#newListName').value.trim();if(!n)return toast('Name your list first.');S.lists.push({id:'l'+Date.now(),name:n,items:[]});persist();render();toast('List created. Now fill it.');return}
+ if(f.id==='newList'){const n=$('#newListName').value.trim();if(!n)return toast('Name your list first.');S.lists.push({id:'l'+Date.now(),name:n,items:[]});persist();render();toast('List created.');return}
  if(f.id==='mNewList'){const n=$('#mNewName').value.trim();if(!n)return;S.lists.push({id:'l'+Date.now(),name:n,items:[{spot:curSpot,note:''}]});persist();renderSpot();render();toast('Added to '+n+' 📜');return}
 });
 document.addEventListener('change',e=>{const t=e.target;
@@ -496,9 +490,9 @@ document.addEventListener('change',e=>{const t=e.target;
  if(t.dataset.addto!==undefined&&t.value){const l=S.lists[+t.dataset.addto];l.items.push({spot:t.value,note:''});persist();render();return}
  if(t.dataset.note!==undefined){const li=+t.closest('[data-list]').dataset.list;S.lists[li].items[+t.dataset.note].note=t.value;persist();return}
 });
-document.addEventListener('input',e=>{if(e.target.id==='q'){cur.q=e.target.value;const sp=$('#spots');if(sp){const l=filtered();sp.innerHTML=l.map(spotCard).join('')||`<div class="empty card" style="grid-column:1/-1"><span class="big">🧻</span><p class="scrib">No thrones match. Try fewer filters.</p></div>`}}});
+document.addEventListener('input',e=>{if(e.target.id==='q'){cur.q=e.target.value;const sp=$('#spots');if(sp){const l=filtered();sp.innerHTML=l.map(spotCard).join('')||`<div class="empty card" style="grid-column:1/-1"><span class="big">🧻</span><p class="scrib">No bathrooms match. Try fewer filters.</p></div>`}}});
 document.addEventListener('mouseover',e=>{const b=e.target.closest('.bub');if(!b)return;const g=b.closest('.bubs'),n=+b.dataset.n;g.classList.add('previewing');g.querySelectorAll('.bub').forEach(x=>x.classList.toggle('pv',+x.dataset.n<=n));if(g.dataset.k==='score'){$('#lbl-score').textContent=n+' · '+LBL[n]}});
-document.addEventListener('mouseout',e=>{const g=e.target.closest('.bubs');if(!g||g.contains(e.relatedTarget))return;g.classList.remove('previewing');g.querySelectorAll('.pv').forEach(x=>x.classList.remove('pv'));if(g.dataset.k==='score'&&D)$('#lbl-score').textContent=D.score?LBL[D.score]:'Tap a bubble. Be honest.'});
+document.addEventListener('mouseout',e=>{const g=e.target.closest('.bubs');if(!g||g.contains(e.relatedTarget))return;g.classList.remove('previewing');g.querySelectorAll('.pv').forEach(x=>x.classList.remove('pv'));if(g.dataset.k==='score'&&D)$('#lbl-score').textContent=D.score?LBL[D.score]:'Tap a number to rate.'});
 document.addEventListener('keydown',e=>{const b=e.target.closest&&e.target.closest('.bub');
  if(b&&['ArrowRight','ArrowLeft','ArrowUp','ArrowDown'].includes(e.key)){e.preventDefault();const g=b.closest('.bubs');const n=Math.min(10,Math.max(1,+b.dataset.n+(e.key==='ArrowRight'||e.key==='ArrowUp'?1:-1)));const nb=g.querySelector(`[data-n="${n}"]`);nb.focus();nb.click();return}
  const p=e.target.closest&&e.target.closest('.pin,.rrow');if(p&&(e.key==='Enter'||e.key===' ')){e.preventDefault();p.click()}});
