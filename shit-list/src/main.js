@@ -129,7 +129,7 @@ function vLists() {
 let confirmDel = null;
 
 /* ---------------- the map ---------------- */
-let M = null, loc = { status: 'idle' }, routeInfo = null, goPending = false;
+let M = null, loc = { status: 'idle' }, routeInfo = null, goPending = false, mapFailed = false;
 const neverIds = () => new Set(S.lists.filter(l => l.id === 'never' || /never|avoid/i.test(l.name)).flatMap(l => l.items.map(i => i.spot)));
 function matches(s) {
   const q = cur.q.trim().toLowerCase(), r = S.ratings[s.id];
@@ -138,9 +138,11 @@ function matches(s) {
 }
 function pinFor(s) {
   const r = S.ratings[s.id], dim = matches(s) ? '' : ' dim';
-  if (neverIds().has(s.id)) return { text: '☠️', cls: 'never' + dim, z: 1, aria: `${s.name}, on your Avoid list` };
-  if (r) return { text: r.score === 10 ? '👑' : String(r.score), cls: `rated ${r.score >= 7 ? 'hi' : r.score <= 3 ? 'lo' : 'mid'}${dim}`, z: 3, aria: `${s.name}, you rated ${r.score}` };
-  return { text: '💩', cls: 'unrated' + dim, z: 2, aria: `${s.name}, not rated yet` };
+  // Filtered-out pins sit under matching ones and don't take taps.
+  const z = n => (dim ? 0 : n), hid = dim ? ', hidden by filter' : '';
+  if (neverIds().has(s.id)) return { text: '☠️', cls: 'never' + dim, z: z(1), aria: `${s.name}, on your Avoid list${hid}` };
+  if (r) return { text: r.score === 10 ? '👑' : String(r.score), cls: `rated ${r.score >= 7 ? 'hi' : r.score <= 3 ? 'lo' : 'mid'}${dim}`, z: z(3), aria: `${s.name}, you rated ${r.score}${hid}` };
+  return { text: '💩', cls: 'unrated' + dim, z: z(2), aria: `${s.name}, not rated yet${hid}` };
 }
 function ensureMap() {
   if (M) return;
@@ -150,6 +152,7 @@ function ensureMap() {
     onSelect: id => selectSpot(id, false),
     onLocation: l => { loc = l; renderStatus(); renderList(); renderSel(); if (goPending && l.me) { goPending = false; gottaGo(); } if (['denied', 'error', 'unavailable', 'insecure'].includes(l.status)) goPending = false; },
     onFollowChange: f => $('#locBtn')?.classList.toggle('on', f),
+    onMapError: f => { mapFailed = f; renderStatus(); },
   });
   // Ask for location right away only if the browser already allowed it.
   navigator.permissions?.query({ name: 'geolocation' }).then(p => { if (p.state === 'granted') M.locate(); }).catch(() => {});
@@ -169,6 +172,11 @@ function setSheet(s) {
   // set the map's padding to the sheet's target height right away so camera moves frame the visible part
   const H = $('#mapView').clientHeight, h = s === 'peek' ? 200 : s === 'half' ? H * 0.48 : H - 12;
   if (M && !isWide()) { document.documentElement.style.setProperty('--sheetH', Math.round(h) + 'px'); M.setPadding({ left: 0, bottom: Math.min(h, H * 0.6) }); }
+  if (s === 'peek') {
+    // Collapsing: show the selected card if there is one, else the top (Nearest bathroom).
+    const sel = cur.sel && $('#pSel');
+    $('#panel').scrollTo({ top: sel ? selTop(sel) : 0 });
+  }
   setTimeout(layoutPad, 320);
 }
 
@@ -178,8 +186,8 @@ function renderPanel() {
   if (cur.chip === 'acc') cur.chip = 'all';
   const chips = [['all', 'All'], ['good', '😍 My 7+'], ['mine', 'Rated by me'], ['single', '🔒 Single'], ['allg', 'All-gender']];
   p.innerHTML = `<button class="handle" id="handle" aria-label="Expand or collapse panel"><span></span></button>
-  <div id="pStatus"></div>
   <button class="btn red go" id="goBtn">🚻 Nearest bathroom</button>
+  <div id="pStatus"></div>
   <div id="pSel"></div>
   <div class="psearch"><input type="search" id="q" placeholder="🔍 Search bathrooms or buildings" value="${esc(cur.q)}" aria-label="Search bathrooms">
   <div class="chips">${chips.map(([k, l]) => `<button class="chip ${cur.chip === k ? 'on' : ''}" data-chip="${k}">${l}</button>`).join('')}</div></div>
@@ -201,7 +209,8 @@ function renderStatus() {
     unavailable: `<p class="locmsg">This browser can’t share location.</p>${tele}`,
     insecure: `<p class="locmsg">Location only works over https (or localhost).</p>${tele}`,
   }[st] || '';
-  el.innerHTML = `<div class="status">${msg}</div>`;
+  const mapMsg = mapFailed ? `<p class="locmsg">Map tiles didn't load. <button class="btn sm ghost" data-retrymap>Retry</button></p>` : '';
+  el.innerHTML = `<div class="status">${mapMsg}${msg}</div>`;
 }
 function renderSel() {
   const el = $('#pSel'); if (!el) return;
@@ -228,15 +237,20 @@ function renderList() {
   if (loc.me) items.sort((a, b) => a.d - b.d); else items.sort((a, b) => (S.ratings[b.s.id]?.score || 0) - (S.ratings[a.s.id]?.score || 0) || B[a.s.b].n.localeCompare(B[b.s.b].n));
   el.innerHTML = `<h3 class="plh">${loc.me ? 'Nearest bathrooms' : 'All bathrooms'} <span class="note">${items.length}</span></h3>` + (items.length ? `<ul class="plist">${items.map(({ s, d }) => { const p = pinFor(s); return `<li><button class="prow ${cur.sel === s.id ? 'on' : ''}" data-pick="${s.id}"><span class="pbadge ${p.cls.replace(' dim', '')}">${p.text}</span><span class="pname"><b>${esc(s.name)}</b><small>${esc(B[s.b].n)}</small>${s.flag ? `<small class="meta">${flagB(s)}</small>` : ''}</span><span class="pdist">${d == null ? '' : loc.status === 'far' ? `<b>${fmtDist(d)}</b>` : `<b>${walkMinutes(d)} min</b><small>${fmtDist(d)}</small>`}</span></button></li>`; }).join('')}</ul>` : `<p class="scrib" style="text-align:center">No bathrooms match. Try fewer filters.</p>`);
 }
+const selTop = sel => Math.max(0, sel.offsetTop - ($('#handle')?.offsetHeight || 0) - 14);
 function selectSpot(id, fly = true) {
   cur.sel = id || null;
   if (!id || (routeInfo && routeInfo.id !== id)) { routeInfo = null; M.clearRoute(); }
+  // Set the sheet first so its padding is in place before the camera moves.
+  if (id && !isWide() && cur.sheet !== 'half') setSheet('half');
   M.select(cur.sel, fly); renderSel(); renderList();
-  if (id && !isWide() && cur.sheet === 'peek') setSheet('half');
+  // Pins tapped on the map don't move the camera; on phones, pan only if the sheet now covers the pin.
+  if (id && !fly && !isWide()) M.panIfHidden(SP[id].ll);
+  if (!id && !isWide() && cur.sheet === 'peek') $('#panel').scrollTo({ top: 0 }); // keep Nearest bathroom in the peek
   const sel = id && $('#pSel');
   if (sel) {
     if (isWide()) sel.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-    else $('#panel').scrollTo({ top: Math.max(0, sel.offsetTop - ($('#handle')?.offsetHeight || 0) - 14), behavior: 'smooth' });
+    else $('#panel').scrollTo({ top: selTop(sel), behavior: 'smooth' });
   }
 }
 async function routeMe(id) {
@@ -338,6 +352,7 @@ document.addEventListener('click', e => {
   if ('locate' in d || t.id === 'locBtn') { M.locate(); return; }
   if ('teleport' in d) { M.teleport(campus().landmark.lngLat); toast('Using ' + campus().landmark.name + ' as your location.'); return; }
   if ('reallocate' in d) { M.stopDemo(); return; }
+  if ('retrymap' in d) { M.retryStyle(); return; }
   if (t.id === 'goBtn') { gottaGo(); return; }
   if (t.id === 'handle') { setSheet(cur.sheet === 'peek' ? 'half' : cur.sheet === 'half' ? 'full' : 'peek'); return; }
   if (d.pick) { selectSpot(d.pick); return; }

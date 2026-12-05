@@ -24,7 +24,7 @@ function circle([lng, lat], radius, steps = 64) {
 }
 const empty = { type: 'FeatureCollection', features: [] };
 
-export function createMap(el, { campus, spots, pinFor, onSelect, onLocation, onFollowChange }) {
+export function createMap(el, { campus, spots, pinFor, onSelect, onLocation, onFollowChange, onMapError }) {
   const darkQ = matchMedia('(prefers-color-scheme: dark)');
   const map = new maplibregl.Map({
     container: el, style: STYLE(darkQ.matches), bounds: campus.bounds,
@@ -46,7 +46,24 @@ export function createMap(el, { campus, spots, pinFor, onSelect, onLocation, onF
     }
   }
   map.on('load', () => { addLayers(); ready = true; queue.splice(0).forEach(f => f()); lastAcc && setAcc(lastAcc); lastRoute && map.getSource('route').setData(lastRoute); });
-  map.on('style.load', () => { if (ready) { addLayers(); lastAcc && setAcc(lastAcc); lastRoute && map.getSource('route').setData(lastRoute); } });
+  map.on('style.load', () => { styleOk = true; if (ready) { addLayers(); lastAcc && setAcc(lastAcc); lastRoute && map.getSource('route').setData(lastRoute); } if (styleFailed && !usingFallback) { styleFailed = false; onMapError?.(false); } });
+
+  // If the tile style can't be fetched, 'load' never fires and the dot/route would wait forever.
+  // Fall back to a plain background style so the app's own layers and markers still work.
+  let styleOk = false, styleFailed = false, usingFallback = false, fallbackSet = false;
+  map.on('error', e => {
+    if (styleOk || fallbackSet) return; // only failures while the style itself is loading
+    const url = e?.error?.url || '';
+    if (url && !url.includes('/styles/')) return;
+    fallbackSet = true; styleFailed = true; usingFallback = true;
+    map.setStyle({ version: 8, sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': darkQ.matches ? '#222' : '#eee' } }] }, { diff: false });
+    onMapError?.(true);
+  });
+  function retryStyle() {
+    styleOk = false; fallbackSet = false; usingFallback = false;
+    map.setStyle(STYLE(darkQ.matches), { diff: false });
+  }
+  addEventListener('online', () => styleFailed && retryStyle());
   darkQ.addEventListener?.('change', e => map.setStyle(STYLE(e.matches)));
 
   // ---- bathroom pins (HTML markers so they can be playful) ----
@@ -66,6 +83,8 @@ export function createMap(el, { campus, spots, pinFor, onSelect, onLocation, onF
       node.className = `mk ${p.cls}${selected === s.id ? ' sel' : ''}`;
       node.setAttribute('aria-label', p.aria);
       outer.style.zIndex = selected === s.id ? 5 : p.z;
+      node.tabIndex = p.cls.includes('dim') ? -1 : 0;
+      outer.style.pointerEvents = p.cls.includes('dim') && selected !== s.id ? 'none' : '';
     }
   }
   const zoomCls = () => el.classList.toggle('z-near', map.getZoom() >= 17.6);
@@ -166,8 +185,14 @@ export function createMap(el, { campus, spots, pinFor, onSelect, onLocation, onF
   function fitTo(bounds, opts) { map.setPadding({ top: 0, right: 0, bottom: 0, left: 0 }); map.fitBounds(bounds, opts); }
   function fitCampus() { setFollow(false); fitTo(campus.bounds, { padding: fitPad(), duration: 900 }); }
   map.on('click', () => onSelect(null));
+  // Phones: pan (same zoom) if the pin is off screen or under the bottom sheet.
+  function panIfHidden(ll) {
+    const pt = map.project(ll), w = el.clientWidth, h = el.clientHeight;
+    if (pt.x >= 0 && pt.x <= w && pt.y >= 40 && pt.y <= h - pad.bottom - 40) return;
+    map.easeTo({ center: ll, padding: pad, duration: 400 });
+  }
 
   refreshPins();
   if (import.meta.env.DEV) window.__map = map;
-  return { map, refreshPins, select, locate, teleport, stopDemo, routeTo, clearRoute, setPadding, fitCampus, get me() { return me; }, resize: () => map.resize() };
+  return { map, refreshPins, select, locate, teleport, stopDemo, routeTo, clearRoute, setPadding, fitCampus, panIfHidden, retryStyle, get me() { return me; }, resize: () => map.resize() };
 }
