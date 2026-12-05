@@ -54,20 +54,20 @@ const raw = [
   ['k1','kdc','KDC 283 all-gender','2','all',1,0,1,'Kaufman dance school, second floor, single-person gender neutral bathrooms. Amazing. Clean. Safe haven.'],
   ['k2','kdc','Top (3rd) floor','3','u','?',0,0,'Kaufman 3rd floor very clean'],
   ['sc1','sci','SCI restrooms','?','mw','?',0,0,'bathrooms in SCA/SCB/SCI are always clean and the toilets are shorter so they\'re much more ergonomic'],
-  ['sc2','sca','SCA east-facing restrooms, floors 2–3','2','mw','?',0,0,'Also usually the eastern-facing bathrooms on the 2nd and 3rd floors, and bathrooms in soundstage buildings'],
+  ['sc2','sca','SCA east-facing restrooms, floors 2–3','2–3','mw','?',0,0,'Also usually the eastern-facing bathrooms on the 2nd and 3rd floors, and bathrooms in soundstage buildings'],
   ['sc4','sca','SCA 4th floor','4','mw','?',0,0,'SCA. Especially 4th floor. Xoxo, I am a certified public restroom hater.'],
   ['scl','sci','SCI L182 all-gender (basement)','LL','all',1,0,1,'Gender neutral bathroom in the SCI basement'],
   ['w1','wph','WPH upper floors (580 / 582)','5','all',1,0,1,'Go to the quieter floors of WPH. So, essentially everything past the Basement and the first two floors.'],
   ['w2','wph','WPH 1st floor','1','u','?',0,0,'first floor of wph'],
   ['tp1','thh','THH 100 / 183A-B office singles','1','all',1,0,1,'the bathroom is so nice that they literally had to put up a sign that said to be mindful of other people and not take too long.'],
-  ['tp2','thh','THH 283A-B / 383A-B singles','2','all',1,0,1,'For private bathrooms go to THH, language offices on both 1st and second floor.'],
+  ['tp2','thh','THH 283A-B / 383A-B singles','2–3','all',1,0,1,'For private bathrooms go to THH, language offices on both 1st and second floor.'],
   ['tpb','thh','Basement, by the elevator','B','u','?',0,0,'Basement at THH. Literally as soon as you exit the elevator'],
   ['tpm','thh','Main 1st-floor restrooms','1','mw','?',0,0,'THH first floor women\'s is THE WORSTTTT.'],
   ['dhb','doheny','Basement, by the Holocaust archives','B','mw','?',0,0,'Doheny\'s basement bathrooms are the loneliest for sure…and maybe a little bit haunted too'],
   ['dh1','doheny','114C / 114D singles','1','all',1,0,1,''],
   ['vp1','vpd','Basement / bottom floor','B','u','?',0,0,'VPD basement'],
-  ['vp2','vpd','Upper floors (not the 1st)','2','u','?',0,0,'VPD except 1st floor (MY FAVORITE)'],
-  ['tc4','tcc','4th floor single, above Admissions','4','all',1,0,1,'There is a single person bathroom on the 4th floor above admissions center/TCC. Private & large!'],
+  ['vp2','vpd','Upper floors (not the 1st)','Upper','u','?',0,0,'VPD except 1st floor (MY FAVORITE)'],
+  ['tc4','tcc','4th floor single, above Admissions','4','u',1,0,1,'There is a single person bathroom on the 4th floor above admissions center/TCC. Private & large!'],
   ['tcb','tcc','Ballroom level (“RTCC basement”)','LL','mw','?',0,0,'RTCC basement where the ballroom is. ALWAYS clean and empty, about 30 stalls all ripe for the picking.'],
   ['tc3','tcc','3rd floor','3','u','?',0,0,'My go to spot was 3rd floor of the campus center. Convenient, usually quiet, and always clean'],
   ['tc2','tcc','TCC 287 all-gender','2','all',1,0,1,''],
@@ -81,21 +81,21 @@ const raw = [
   ['as1','asc','ASC 3rd-floor office singles (384/385)','3','all',1,0,1,'old annenberg building, third floor where the offices are. They have single/private bathrooms there lol'],
   ['ff5','fertitta','5th floor','5','u','?',0,0,'Fertitta 5th floor - avg toilet paper but always empty'],
   ['ffx','fertitta','Fertitta restrooms (floor not given)','?','mw','?',0,0,'Fertitta Hall. Lots of stalls and pretty clean.'],
-  ['r1','rth','Restrooms behind the dining area','1','u','?',0,0,'Go-to for me is RTH (the bathroom behind the bustling dining area, where deliveries go). Convenient spot and low-traffic'],
-  ['o1','ohe','OHE singles (280 / 381 / 581 / 582A)','2','all',1,0,1,'OHE: there is one private bathroom on each floor I believe'],
+  ['r1','rth','Restrooms behind the dining area','?','u','?',0,0,'Go-to for me is RTH (the bathroom behind the bustling dining area, where deliveries go). Convenient spot and low-traffic'],
+  ['o1','ohe','OHE singles (280 / 381 / 581 / 582A)','2, 3, 5','all',1,0,1,'OHE: there is one private bathroom on each floor I believe'],
   ['mr1','mrf','MRF upper floors (351)','3','all',1,0,1,''],
   ['mc1','mcb','Michelson (MCB)','?','u','?',0,0,'MCB top tier'],
   ['u1','stu','Student Union basement','B','u','?',0,0,'Basement of Student Union, never anyone there'],
-  ['sgu','sgm','SGM upper floors','3','u','?',0,0,'No better spot since upper floors are all just offices that are cleared out by 4pm'],
-  ['kp1','kap','KAP 3rd / 4th floors','3','u','?',0,0,'3rd and 4th floors are good'],
+  ['sgu','sgm','SGM upper floors','Upper','u','?',0,0,'No better spot since upper floors are all just offices that are cleared out by 4pm'],
+  ['kp1','kap','KAP 3rd / 4th floors','3–4','u','?',0,0,'3rd and 4th floors are good'],
   ['hd1','hed','HED 200 / 201 singles','2','all',1,0,1,'There\'s also clean private ones on the 2nd floor of the Petroleum Engineering building'],
   ['ah1','ahf','AHF 1st floor, near the auditorium','1','all',1,0,1,'AHF first floor near the auditorium. Private bathroom with your own granite countertop sink'],
-  ['oc1','occ','Catholic Center, behind Ministry of Coffee','1','u','?',0,0,'Catholic student center behind ministry of coffee. There\'s even an entrance from outdoors directly to the throne.'],
+  ['oc1','occ','Catholic Center, behind Ministry of Coffee','?','u','?',0,0,'Catholic student center behind ministry of coffee. There\'s even an entrance from outdoors directly to the throne.'],
   ['m1','mhp','MHP 115 single','1','all',1,0,1,'Mudd Hall First floor bathroom'],
   ['lyb','lyon','PE building basement','B','u','?',0,0,'The basement of the PE building features some of the quietest bathrooms ever known to mankind.'],
   ['lvx','leavey','Leavey restrooms','?','mw','?',0,0,'Avoid leavey it\'s all sorts of sticky and dirty and everyone using it every 5 minutes or so.'],
-  ['j1','jkp','Popovich 1st / 2nd floor','1','mw','?',0,0,'Marshall restrooms suck first and second floor on popovich lock mechanism doesn\'t even work.'],
-  ['x1','dmc','Medicine Crow Center (ex-VKC)','1','w','?',0,0,'VKC bathrooms are terrible. They\'re dirty and crammed in the womens room.'],
+  ['j1','jkp','Popovich 1st / 2nd floor','1–2','mw','?',0,0,'Marshall restrooms suck first and second floor on popovich lock mechanism doesn\'t even work.'],
+  ['x1','dmc','Medicine Crow Center (ex-VKC)','?','w','?',0,0,'VKC bathrooms are terrible. They\'re dirty and crammed in the womens room.'],
 ];
 
 // Placeholder spots from the first version, kept so saved ratings still open. Not shown on the map or in lists.
@@ -121,7 +121,7 @@ const retired = [
 export const RENAMED = { t2: 'tc4', lv1: 'lvx', lv2: 'lvx', th1: 'tpm' };
 
 // Spots the report says students warn against ('neg') or that need a resident to let you in ('restricted').
-const FLAGS = { lvx: 'neg', x1: 'neg', j1: 'neg', vg3: 'restricted' };
+const FLAGS = { lvx: 'neg', x1: 'neg', j1: 'neg', tpm: 'neg', vg3: 'restricted' };
 // Exact [lng, lat] from OSM nodes: Trader Joe's 5237417649 (vg2); midpoint of Amazon Hub Locker 5237388100
 // and USC Credit Union 9591449465 (vg1).
 const FIXED_LL = { vg2: [-118.28481, 34.02572], vg1: [-118.28522, 34.02568] };

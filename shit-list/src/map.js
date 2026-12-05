@@ -99,7 +99,15 @@ export function createMap(el, { campus, spots, pinFor, onSelect, onLocation, onF
     if (!window.isSecureContext) return onLocation({ status: 'insecure' });
     onLocation({ status: 'asking' });
     watchId = navigator.geolocation.watchPosition(p => place(p), err => {
+      // Timeouts / brief signal loss: keep the watch and the last fix. Only a denial (or no fix ever) stops tracking.
+      if (err.code !== 1 && me) {
+        const far = metersBetween(me.ll, campus.center) > 3000;
+        onLocation({ status: me.fake ? 'demo' : far ? 'far' : 'on', me, stale: true });
+        return;
+      }
       watchId != null && navigator.geolocation.clearWatch(watchId); watchId = null;
+      meMarker.remove(); setAcc(empty);
+      if (err.code === 1) me = null;
       onLocation({ status: err.code === 1 ? 'denied' : 'error' });
     }, { enableHighAccuracy: true, maximumAge: 4000, timeout: 25000 });
   }

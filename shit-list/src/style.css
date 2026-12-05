@@ -41,7 +41,7 @@ nav.tabs a.on{background:var(--gold);color:#2b1010;border-color:#2b1010}
 
 /* ---------- MAP ---------- */
 #mapView{position:absolute;inset:0}
-#map{position:absolute;inset:0}
+#map{position:absolute;inset:0;z-index:0;isolation:isolate}
 .maplibregl-ctrl-group{border-radius:12px!important;box-shadow:0 2px 8px rgba(0,0,0,.22)!important}
 .locfab{position:absolute;right:10px;top:138px;z-index:3;width:44px;height:44px;border-radius:50%;border:none;background:#fff;color:#5f6368;box-shadow:0 2px 8px rgba(0,0,0,.28);display:grid;place-items:center;cursor:pointer}
 .locfab.on{color:var(--blue)}
@@ -77,7 +77,7 @@ nav.tabs a.on{background:var(--gold);color:#2b1010;border-color:#2b1010}
 #panel{position:absolute;z-index:4;background:var(--card);border:3px solid var(--line);overflow:auto;overscroll-behavior:contain;padding:14px;display:flex;flex-direction:column;gap:12px}
 @media(min-width:760px){
  #panel{top:14px;left:14px;bottom:14px;width:380px;border-radius:22px;box-shadow:5px 5px 0 var(--line)}
- .handle{display:none}
+ #panel .handle{display:none}
 }
 @media(max-width:759px){
  #panel{left:0;right:0;bottom:0;border-radius:22px 22px 0 0;border-bottom:none;padding-bottom:calc(14px + env(safe-area-inset-bottom,0px));transition:height .3s ease;box-shadow:0 -4px 18px rgba(0,0,0,.18)}
@@ -85,6 +85,7 @@ nav.tabs a.on{background:var(--gold);color:#2b1010;border-color:#2b1010}
  #panel[data-sheet=half]{height:48%}
  #panel[data-sheet=full]{height:calc(100% - 12px)}
  #mapView .maplibregl-ctrl-bottom-right,#mapView .maplibregl-ctrl-bottom-left{bottom:var(--sheetH,0px)}
+ #panel .handle{position:sticky;top:-14px;z-index:2;background:var(--card);min-height:44px;box-sizing:border-box;margin:-14px 0 -10px;padding:0;align-items:center;flex-shrink:0}
  .locfab{top:auto;bottom:calc(var(--sheetH,0px) + 52px)}
  header.top .wrap{flex-wrap:nowrap;gap:8px}
  header.top .logo{font-size:1.3rem}

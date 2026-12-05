@@ -193,7 +193,7 @@ function renderStatus() {
   const msg = {
     idle: `<button class="btn locbig" data-locate>📍 Show me where I am</button>${tele}`,
     asking: `<p class="locmsg">📡 Getting your location…</p>`,
-    on: `<p class="locmsg"><span class="live"></span> You’re on the map · ±${Math.round(loc.me?.acc || 0)} m</p>`,
+    on: `<p class="locmsg"><span class="live"></span> You’re on the map · ±${Math.round(loc.me?.acc || 0)} m</p>${loc.stale ? '<p class="locmsg">Location signal weak. Showing last known position.</p>' : ''}`,
     far: `<p class="locmsg">🛫 You’re ${fmtDist(loc.me ? metersBetween(loc.me.ll, c.center) : 0)} from ${esc(c.name)}.</p>${tele}`,
     demo: `<p class="locmsg">Demo location: ${esc(c.landmark.name)}</p><button class="linkbtn" data-reallocate>📍 Use my real location instead</button>`,
     denied: `<p class="locmsg">Location is blocked. Allow it in your browser’s site settings to see yourself on the map.</p>${tele}`,
@@ -233,7 +233,11 @@ function selectSpot(id, fly = true) {
   if (!id || (routeInfo && routeInfo.id !== id)) { routeInfo = null; M.clearRoute(); }
   M.select(cur.sel, fly); renderSel(); renderList();
   if (id && !isWide() && cur.sheet === 'peek') setSheet('half');
-  if (id) $('#pSel')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  const sel = id && $('#pSel');
+  if (sel) {
+    if (isWide()) sel.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    else $('#panel').scrollTo({ top: Math.max(0, sel.offsetTop - ($('#handle')?.offsetHeight || 0) - 14), behavior: 'smooth' });
+  }
 }
 async function routeMe(id) {
   if (!loc.me) { toast('Turn on location first so the route has a starting point.'); return; }
