@@ -87,9 +87,11 @@ export function createMap(el, { campus, spots, pinFor, ratingOf, neverIds, onSel
       node.tabIndex = p.cls.includes('dim') ? -1 : 0;
       outer.style.pointerEvents = p.cls.includes('dim') && selected !== s.id ? 'none' : '';
     }
-    applyGroups(true); mergeOverlaps();
+    applyGroups(true); mergeOverlaps(); queueLabels();
   }
-  const zoomCls = () => el.classList.toggle('z-near', map.getZoom() >= 17.6);
+  // Pin labels show at and above this zoom (class z-near on the map container).
+  const LABEL_Z = 17.4;
+  const zoomCls = () => el.classList.toggle('z-near', map.getZoom() >= LABEL_Z);
   map.on('zoom', zoomCls); zoomCls();
 
   // ---- one count marker per building below zoom 17 (buildings with 2+ spots) ----
@@ -142,8 +144,50 @@ export function createMap(el, { campus, spots, pinFor, ratingOf, neverIds, onSel
       outer.style.zIndex = dim ? 0 : 4;
       outer.style.pointerEvents = dim ? 'none' : '';
     }
+    queueLabels();
   }
   const grpLive = {};
+
+  // ---- close zoom: hide pin labels that overlap each other, the UI or the map edge ----
+  let labelRaf = 0;
+  function queueLabels() { if (!labelRaf) labelRaf = requestAnimationFrame(() => { labelRaf = 0; labelPass(); }); }
+  const hit = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+  function labelPass() {
+    const lbls = spots.map(s => ({ s, outer: markers[s.id].getElement(), lbl: markers[s.id].getElement().querySelector('.mk-lbl') }));
+    for (const x of lbls) { x.lbl.classList.remove('lbl-off'); x.lbl.style.transform = ''; }
+    const box = el.getBoundingClientRect();
+    // The selected label is never hidden; nudge it inside the map if it would be cut off at an edge.
+    const sel = lbls.find(x => x.s.id === selected && isShown(x.outer));
+    const head = sel && sel.outer.querySelector('.mk-head').getBoundingClientRect();
+    if (head && head.right > box.left && head.left < box.right && head.bottom > box.top && head.top < box.bottom) {
+      const r = sel.lbl.getBoundingClientRect();
+      const dx = r.left < box.left + 4 ? box.left + 4 - r.left : r.right > box.right - 4 ? box.right - 4 - r.right : 0;
+      if (dx && r.width) sel.lbl.style.transform = `translateX(calc(-50% + ${Math.round(dx)}px))`;
+    }
+    if (!el.classList.contains('z-near')) return;
+    const from = me ? me.ll : map.getCenter().toArray();
+    const rank = x => { if (x.s.id === selected) return 0; const c = pinFor(x.s).cls; if (c.includes('dim')) return 3; return c.startsWith('rated') || c.includes('never') || c.includes('flagged') ? 1 : 2; };
+    const list = lbls.filter(x => isShown(x.outer)).map(x => ({ ...x, r: rank(x), d: metersBetween(from, x.s.ll) }));
+    list.sort((a, b) => a.r - b.r || a.d - b.d);
+    const blocks = [];
+    const dot = meMarker._map && meEl.querySelector('.me-dot').getBoundingClientRect();
+    if (dot) blocks.push(dot);
+    for (const q of ['.maplibregl-ctrl-top-right', '.maplibregl-ctrl-bottom-right', '#locBtn', '#panel']) {
+      const n = document.querySelector(q), r = n && n.offsetParent !== null && n.getBoundingClientRect();
+      if (r && r.width && r.height) blocks.push(r);
+    }
+    const kept = [];
+    const rects = list.map(x => x.lbl.getBoundingClientRect());
+    list.forEach((x, i) => {
+      const r = rects[i];
+      if (!r.width) return;
+      if (x.s.id !== selected) {
+        const out = r.left < box.left || r.right > box.right || r.top < box.top || r.bottom > box.bottom;
+        if (out || kept.some(k => hit(k, r)) || blocks.some(k => hit(k, r))) { x.lbl.classList.add('lbl-off'); return; }
+      }
+      kept.push(x.s.id === selected ? x.lbl.getBoundingClientRect() : r);
+    });
+  }
 
   // ---- campus-wide zoom: merge markers that would overlap on screen into one count marker ----
   const MERGE_Z = 16, MERGE_PX = 44;
@@ -213,6 +257,8 @@ export function createMap(el, { campus, spots, pinFor, ratingOf, neverIds, onSel
   map.on('zoom', () => applyGroups());
   map.on('zoomend', () => applyGroups());
   map.on('moveend', mergeOverlaps);
+  map.on('moveend', queueLabels);
+  map.on('zoomend', queueLabels);
   function expandGroup(list, merged) {
     const b = new maplibregl.LngLatBounds();
     list.forEach(s => b.extend(s.ll));
@@ -221,14 +267,15 @@ export function createMap(el, { campus, spots, pinFor, ratingOf, neverIds, onSel
     const opts = { padding: fp, maxZoom: 18.5, duration: 800 };
     map.setPadding({ top: 0, right: 0, bottom: 0, left: 0 });
     const cam = map.cameraForBounds(b, opts);
-    if (cam && (cam.zoom >= 17.6 || (merged && cam.zoom > map.getZoom() + 0.5))) fitTo(b, opts);
-    else map.flyTo({ center: b.getCenter(), zoom: merged ? Math.max(17.6, map.getZoom() + 1) : 17.6, padding: pad, duration: 800 });
+    if (cam && (cam.zoom >= LABEL_Z || (merged && cam.zoom > map.getZoom() + 0.5))) fitTo(b, opts);
+    else map.flyTo({ center: b.getCenter(), zoom: merged ? Math.max(17.8, map.getZoom() + 1) : 17.8, padding: pad, duration: 800 });
   }
 
   // ---- the blue dot ----
   const meEl = document.createElement('div');
   meEl.className = 'me'; meEl.innerHTML = '<span class="me-cone"></span><span class="me-halo"></span><span class="me-dot"></span>';
   const meMarker = new maplibregl.Marker({ element: meEl, anchor: 'center', pitchAlignment: 'map', rotationAlignment: 'map' });
+  meMarker.getElement().style.zIndex = 6; // above pins (0-5) and building count markers (4)
   let me = null, follow = false, watchId = null, lastAcc = null, lastRoute = null, firstFix = true, demo = false;
   function setAcc(f) { lastAcc = f; whenReady(() => map.getSource('acc').setData(f)); }
   function setFollow(v) { follow = v; onFollowChange?.(v); }
@@ -236,7 +283,7 @@ export function createMap(el, { campus, spots, pinFor, ratingOf, neverIds, onSel
 
   function place(pos, fake) {
     me = { ll: [pos.coords.longitude, pos.coords.latitude], acc: pos.coords.accuracy || 10, heading: pos.coords.heading, fake: !!fake, at: Date.now() };
-    meMarker.setLngLat(me.ll); if (!meMarker._map) meMarker.addTo(map);
+    meMarker.setLngLat(me.ll); if (!meMarker._map) { meMarker.addTo(map); meMarker.getElement().style.zIndex = 6; }
     meEl.classList.toggle('has-heading', Number.isFinite(me.heading));
     if (Number.isFinite(me.heading)) meEl.querySelector('.me-cone').style.transform = `rotate(${me.heading}deg)`;
     meEl.classList.toggle('fake', !!fake);
@@ -304,7 +351,7 @@ export function createMap(el, { campus, spots, pinFor, ratingOf, neverIds, onSel
   let pad = { top: 10, right: 10, bottom: 10, left: 10 };
   // Where the UI covers the map (side panel / bottom sheet). Passed explicitly to every camera move,
   // because fitBounds rewrites the map's own padding and mixing the two shifts the framing.
-  function setPadding(p) { pad = { ...pad, ...p }; }
+  function setPadding(p) { pad = { ...pad, ...p }; queueLabels(); }
   const fitPad = () => { const v = innerWidth < 760 ? 64 : 80; return { top: pad.top + v, right: pad.right + v, bottom: pad.bottom + v, left: pad.left + v }; };
 
   function select(id, fly = true) {

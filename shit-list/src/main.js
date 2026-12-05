@@ -182,10 +182,23 @@ function onLocTick() {
 }
 const ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
 const isWide = () => matchMedia('(min-width: 760px)').matches;
+// Peek height: tall enough to show the selected card's action row (Walk / Open in Maps), 200-280px.
+function peekHeight() {
+  const p = $('#panel'), row = cur.sel && $('#selcard [data-routeme]')?.parentElement;
+  if (isWide() || !row) { p.style.removeProperty('--peekH'); return 200; }
+  const top = selTop($('#pSel')), saved = p.scrollTop;
+  p.scrollTop = top;
+  const measured = row.getBoundingClientRect().bottom - p.getBoundingClientRect().top + 14;
+  p.scrollTop = saved;
+  const inset = Math.max(0, parseFloat(getComputedStyle(p).paddingBottom) - 14);
+  const h = Math.round(Math.min(280, Math.max(200, measured + inset)));
+  p.style.setProperty('--peekH', h + 'px');
+  return h;
+}
 function layoutPad() {
   if (!M) return;
   const p = $('#panel');
-  const h = isWide() ? 0 : Math.round(p.getBoundingClientRect().height);
+  const h = isWide() ? 0 : cur.sheet === 'peek' ? peekHeight() : Math.round(p.getBoundingClientRect().height);
   document.documentElement.style.setProperty('--sheetH', h + 'px');
   if (isWide()) M.setPadding({ left: p.offsetWidth + 16, bottom: 0 });
   else M.setPadding({ left: 0, bottom: Math.min(h, innerHeight * 0.6) });
@@ -193,7 +206,7 @@ function layoutPad() {
 function setSheet(s) {
   cur.sheet = s; $('#panel').dataset.sheet = s;
   // set the map's padding to the sheet's target height right away so camera moves frame the visible part
-  const H = $('#mapView').clientHeight, h = s === 'peek' ? 200 : s === 'half' ? H * 0.48 : H - 12;
+  const H = $('#mapView').clientHeight, h = s === 'peek' ? peekHeight() : s === 'half' ? H * 0.48 : H - 12;
   if (M && !isWide()) { document.documentElement.style.setProperty('--sheetH', Math.round(h) + 'px'); M.setPadding({ left: 0, bottom: Math.min(h, H * 0.6) }); }
   if (s === 'peek') {
     // Collapsing: show the selected card if there is one, else the top (Nearest bathroom).
@@ -296,7 +309,7 @@ function selectSpot(id, fly = true) {
   M.select(cur.sel, fly); renderSel(); renderList();
   // Pins tapped on the map don't move the camera; on phones, pan only if the sheet now covers the pin.
   if (id && !fly && !isWide()) M.panIfHidden(SP[id].ll);
-  if (!id && !isWide() && cur.sheet === 'peek') $('#panel').scrollTo({ top: 0 }); // keep Nearest bathroom in the peek
+  if (!id && !isWide() && cur.sheet === 'peek') { $('#panel').scrollTo({ top: 0 }); layoutPad(); } // keep Nearest bathroom in the peek
   const sel = id && $('#pSel');
   if (sel) {
     if (isWide()) sel.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
