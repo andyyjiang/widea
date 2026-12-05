@@ -1,5 +1,6 @@
 import maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
+import { BUILDINGS } from './data.js';
 
 const STYLE = d => `https://tiles.openfreemap.org/styles/${d ? 'dark' : 'liberty'}`;
 const ROUTER = 'https://routing.openstreetmap.de/routed-foot/route/v1/foot/';
@@ -86,9 +87,57 @@ export function createMap(el, { campus, spots, pinFor, onSelect, onLocation, onF
       node.tabIndex = p.cls.includes('dim') ? -1 : 0;
       outer.style.pointerEvents = p.cls.includes('dim') && selected !== s.id ? 'none' : '';
     }
+    applyGroups(true);
   }
   const zoomCls = () => el.classList.toggle('z-near', map.getZoom() >= 17.6);
   map.on('zoom', zoomCls); zoomCls();
+
+  // ---- one count marker per building below zoom 17 (buildings with 2+ spots) ----
+  const GROUP_Z = 17;
+  const groups = {};
+  for (const s of spots) (groups[s.b] = groups[s.b] || []).push(s);
+  for (const b of Object.keys(groups)) if (groups[b].length < 2) delete groups[b];
+  const grpMarkers = {};
+  for (const [b, list] of Object.entries(groups)) {
+    const outer = document.createElement('div');
+    outer.innerHTML = '<button type="button" class="mk grp"><span class="mk-head"></span><span class="mk-tail"></span></button>';
+    outer.firstChild.addEventListener('click', e => { e.stopPropagation(); expandGroup(list); });
+    grpMarkers[b] = new maplibregl.Marker({ element: outer, anchor: 'bottom' }).setLngLat(BUILDINGS[b].ll).addTo(map);
+  }
+  const shown = new Map();
+  const show = (outer, v) => { if (shown.get(outer) !== v) { shown.set(outer, v); outer.style.display = v ? '' : 'none'; } };
+  let lastGrouped = null;
+  function applyGroups(force) {
+    const grouped = map.getZoom() < GROUP_Z;
+    if (!force && grouped === lastGrouped) return;
+    lastGrouped = grouped;
+    for (const [b, list] of Object.entries(groups)) {
+      const rest = list.filter(s => s.id !== selected);
+      for (const s of list) show(markers[s.id].getElement(), !grouped || s.id === selected);
+      const outer = grpMarkers[b].getElement(), node = outer.firstChild;
+      show(outer, grouped && rest.length > 0);
+      if (!rest.length) continue;
+      const n = rest.filter(s => !pinFor(s).cls.includes('dim')).length, dim = n === 0;
+      node.querySelector('.mk-head').textContent = String(dim ? rest.length : n);
+      node.className = `mk grp${dim ? ' dim' : ''}`;
+      node.setAttribute('aria-label', `${BUILDINGS[b].n}, ${dim ? rest.length : n} bathroom${(dim ? rest.length : n) === 1 ? '' : 's'}${dim ? ', hidden by filter' : ''}`);
+      node.tabIndex = dim ? -1 : 0;
+      outer.style.zIndex = dim ? 0 : 4;
+      outer.style.pointerEvents = dim ? 'none' : '';
+    }
+  }
+  map.on('zoom', () => applyGroups()); map.on('zoomend', () => applyGroups());
+  function expandGroup(list) {
+    const b = new maplibregl.LngLatBounds();
+    list.forEach(s => b.extend(s.ll));
+    setFollow(false);
+    const fp = fitPad(); fp.top += 40; // room for the pins standing above their points
+    const opts = { padding: fp, maxZoom: 18.5, duration: 800 };
+    map.setPadding({ top: 0, right: 0, bottom: 0, left: 0 });
+    const cam = map.cameraForBounds(b, opts);
+    if (cam && cam.zoom >= 17.6) fitTo(b, opts);
+    else map.flyTo({ center: b.getCenter(), zoom: 17.6, padding: pad, duration: 800 });
+  }
 
   // ---- the blue dot ----
   const meEl = document.createElement('div');

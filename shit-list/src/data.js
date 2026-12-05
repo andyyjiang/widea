@@ -163,6 +163,6 @@ export const LBL = ['Not rated', 'Terrible', 'Very bad', 'Bad', 'Poor', 'Okay', 
 export const SUBS = [['clean', 'Cleanliness 🧼'], ['priv', 'Privacy 🤫'], ['tp', 'TP quality 🧻'], ['peak', 'Availability at busy times ⏰'], ['vibes', 'Comfort ✨']];
 export const TAGS = ['clean', 'dirty', 'quiet', 'busy', 'single-stall', 'good TP', 'bad TP', 'out of order'];
 export const G = { all: 'All-gender', m: 'Men’s', w: 'Women’s', mw: 'Men’s & women’s', u: 'Not specified' };
-export const floorTxt = s => (s.floor === '?' ? 'Floor ?' : 'Floor ' + s.floor);
+export const floorTxt = s => (s.floor === '?' ? '' : s.floor === 'B' ? 'Basement' : s.floor === 'LL' || s.floor === 'L' ? 'Lower level' : 'Floor ' + s.floor);
 export const FLAG_TXT = { neg: 'Students advise against', restricted: 'Resident must open the door' };
 export const stallTxt = s => (s.stalls === '?' ? 'Stalls: ?' : s.stalls + ' stall' + (s.stalls > 1 ? 's' : ''));
