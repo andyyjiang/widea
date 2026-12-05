@@ -124,6 +124,8 @@ export const RENAMED = { t2: 'tc4', lv1: 'lvx', lv2: 'lvx', th1: 'tpm' };
 const FLAGS = { lvx: 'neg', x1: 'neg', j1: 'neg', tpm: 'neg', vg3: 'restricted' };
 // Exact [lng, lat] from OSM nodes: Trader Joe's 5237417649 (vg2); midpoint of Amazon Hub Locker 5237388100
 // and USC Credit Union 9591449465 (vg1).
+// Access limits from the report's Access column and Conclusion.
+const ACCESS = { dh1: 'Student ID scan to enter', dhb: 'Student ID scan to enter', b1: 'Students report Bovard is often closed (2026)', b2: 'Students report Bovard is often closed (2026)', b3: 'Students report Bovard is often closed (2026)', lyb: 'ID swipe to enter' };
 const FIXED_LL = { vg2: [-118.28481, 34.02572], vg1: [-118.28522, 34.02568] };
 
 // Spread several bathrooms in one building around its centroid so pins don't stack.
@@ -137,7 +139,7 @@ const mk = (a, isRetired) => {
   const [lng, lat] = BUILDINGS[b].ll;
   const r = n > 1 ? 16 : 0, th = (k / n) * Math.PI * 2 + 0.6;
   const ll = FIXED_LL[id] ? [...FIXED_LL[id]] : [lng + (r * Math.sin(th)) / (111320 * Math.cos(lat * Math.PI / 180)), lat + (r * Math.cos(th)) / 111320];
-  return { id, b, name: isRetired ? name + ' (no longer listed)' : name, floor, g, stalls, acc: !!acc, single: !!single, quirk, flag: (!isRetired && FLAGS[id]) || '', campus: 'usc', ll, retired: !!isRetired };
+  return { id, b, name: isRetired ? name + ' (no longer listed)' : name, floor, g, stalls, acc: !!acc, single: !!single, quirk, flag: (!isRetired && FLAGS[id]) || '', access: (!isRetired && ACCESS[id]) || '', campus: 'usc', ll, retired: !!isRetired };
 };
 export const SPOTS = raw.map(a => mk(a, false));
 export const SP = Object.fromEntries([...SPOTS, ...retired.map(a => mk(a, true))].map(s => [s.id, s]));

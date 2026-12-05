@@ -110,6 +110,7 @@ nav.tabs a.on{background:var(--gold);color:#2b1010;border-color:#2b1010}
 .selstats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0;text-align:center}
 .selstats div{background:var(--card);border:2px solid var(--line);border-radius:12px;padding:6px 4px;font-size:.78rem;color:var(--muted);line-height:1.2}
 .selstats b{display:block;font-family:Fredoka;font-size:1.25rem;color:var(--ink);white-space:nowrap}
+.selcard .row2{gap:6px}.selcard .row2 .btn.sm{padding:5px 9px}
 .psearch{display:grid;gap:8px}
 .chips{display:flex;gap:6px;flex-wrap:wrap}
 .plh{font-size:1.1rem;display:flex;justify-content:space-between;align-items:baseline}

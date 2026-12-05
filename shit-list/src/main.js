@@ -11,6 +11,7 @@ let S = load();
 const persist = () => save(S);
 if (migrate(S)) persist();
 const flagB = s => (s.flag ? `<b>${FLAG_TXT[s.flag]}</b>` : '');
+const accB = s => (s.access ? `<b>${esc(s.access)}</b>` : '');
 const qq = t => (/^[“"]/.test(t) ? t : '“' + t + '”');
 
 /* ---------------- helpers ---------------- */
@@ -149,7 +150,7 @@ function ensureMap() {
   const c = campus();
   M = createMap($('#map'), {
     campus: c, spots: SPOTS.filter(s => s.campus === c.slug), pinFor,
-    onSelect: id => selectSpot(id, false),
+    onSelect: id => { if (!id && !isWide() && cur.sheet !== 'peek') setSheet('peek'); selectSpot(id, false); },
     onLocation: l => { loc = l; renderStatus(); renderList(); renderSel(); if (goPending && l.me) { goPending = false; gottaGo(); } if (['denied', 'error', 'unavailable', 'insecure'].includes(l.status)) goPending = false; },
     onFollowChange: f => $('#locBtn')?.classList.toggle('on', f),
     onMapError: f => { mapFailed = f; renderStatus(); },
@@ -158,6 +159,7 @@ function ensureMap() {
   navigator.permissions?.query({ name: 'geolocation' }).then(p => { if (p.state === 'granted') M.locate(); }).catch(() => {});
   addEventListener('resize', layoutPad);
 }
+const ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
 const isWide = () => matchMedia('(min-width: 760px)').matches;
 function layoutPad() {
   if (!M) return;
@@ -218,15 +220,16 @@ function renderSel() {
   const r = S.ratings[s.id], d = distTo(s), ri = routeInfo && routeInfo.id === s.id ? routeInfo : null;
   const inLists = S.lists.filter(l => l.items.some(i => i.spot === s.id));
   const [lng, lat] = s.ll;
+  const mapsHref = ios ? `https://maps.apple.com/?daddr=${lat},${lng}&dirflg=w` : `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}&travelmode=walking`;
   el.innerHTML = `<div class="selcard"><button class="x" data-unsel aria-label="Close">✕</button>
   <span class="bld">${esc(B[s.b].n)} · ${esc(floorTxt(s))}</span><h3>${esc(s.name)}</h3>
   ${s.quirk ? `<p class="scrib" style="margin:2px 0 6px">${esc(qq(s.quirk))}</p>` : ''}
-  <span class="meta"><b>${G[s.g]}</b><b>${esc(stallTxt(s))}</b>${flagB(s)}${s.acc ? '<b>♿ accessible</b>' : ''}${s.single ? '<b>🔒 single</b>' : ''}</span>
+  <span class="meta"><b>${G[s.g]}</b><b>${esc(stallTxt(s))}</b>${flagB(s)}${accB(s)}${s.acc ? '<b>♿ accessible</b>' : ''}${s.single ? '<b>🔒 single</b>' : ''}</span>
   <div class="selstats">
    <div><b>${ri ? ri.minutes + ' min' : d != null && loc.status !== 'far' ? '~' + walkMinutes(d) + ' min' : '—'}</b>walk${ri && !ri.approx ? '' : d != null && loc.status !== 'far' ? ' (est.)' : ''}</div>
    <div><b>${ri ? fmtDist(ri.meters) : d != null ? fmtDist(d) : '—'}</b>${ri && !ri.approx ? 'by foot' : 'away'}</div>
    <div><b>${r ? (r.score === 10 ? '👑' : r.score) : '?'}</b>${r ? esc(LBL[r.score]) : 'you haven’t rated'}</div></div>
-  <div class="row2"><button class="btn sm" data-routeme>🚶 ${ri ? 'Re-route' : 'Walk me there'}</button><button class="btn sm ghost" data-rate="${s.id}">⭐ ${r ? 'Edit rating' : 'Rate it'}</button>
+  <div class="row2"><button class="btn sm" data-routeme>🚶 ${ri ? 'Re-route' : 'Walk me there'}</button><button class="btn sm ghost" data-rate="${s.id}">⭐ ${r ? 'Edit rating' : 'Rate it'}</button><a class="btn sm ghost" href="${mapsHref}" target="_blank" rel="noopener">Open in Maps</a>
   <select id="selAdd" style="width:auto" aria-label="Add to a list"><option value="">📜 ${inLists.length ? 'In ' + inLists.length + ' list' + (inLists.length > 1 ? 's' : '') : 'Add to list'}…</option>${S.lists.filter(l => !l.items.some(i => i.spot === s.id)).map(l => `<option value="${S.lists.indexOf(l)}">${esc(l.name)}</option>`).join('')}<option value="new">✨ New list…</option></select></div>
   <p class="note" style="margin:8px 0 0">Turn-by-turn: <a href="https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}&travelmode=walking" target="_blank" rel="noopener">Google Maps</a> · <a href="https://maps.apple.com/?daddr=${lat},${lng}&dirflg=w" target="_blank" rel="noopener">Apple Maps</a>${ri && ri.approx ? ' · <span>route service unavailable, showing a straight line</span>' : ''}</p></div>`;
 }
@@ -235,7 +238,7 @@ function renderList() {
   const c = campus();
   const items = SPOTS.filter(s => s.campus === c.slug && matches(s)).map(s => ({ s, d: distTo(s) }));
   if (loc.me) items.sort((a, b) => a.d - b.d); else items.sort((a, b) => (S.ratings[b.s.id]?.score || 0) - (S.ratings[a.s.id]?.score || 0) || B[a.s.b].n.localeCompare(B[b.s.b].n));
-  el.innerHTML = `<h3 class="plh">${loc.me ? 'Nearest bathrooms' : 'All bathrooms'} <span class="note">${items.length}</span></h3>` + (items.length ? `<ul class="plist">${items.map(({ s, d }) => { const p = pinFor(s); return `<li><button class="prow ${cur.sel === s.id ? 'on' : ''}" data-pick="${s.id}"><span class="pbadge ${p.cls.replace(' dim', '')}">${p.text}</span><span class="pname"><b>${esc(s.name)}</b><small>${esc(B[s.b].n)}</small>${s.flag ? `<small class="meta">${flagB(s)}</small>` : ''}</span><span class="pdist">${d == null ? '' : loc.status === 'far' ? `<b>${fmtDist(d)}</b>` : `<b>${walkMinutes(d)} min</b><small>${fmtDist(d)}</small>`}</span></button></li>`; }).join('')}</ul>` : `<p class="scrib" style="text-align:center">No bathrooms match. Try fewer filters.</p>`);
+  el.innerHTML = `<h3 class="plh">${loc.me ? 'Nearest bathrooms' : 'All bathrooms'} <span class="note">${items.length}</span></h3>` + (items.length ? `<ul class="plist">${items.map(({ s, d }) => { const p = pinFor(s); return `<li><button class="prow ${cur.sel === s.id ? 'on' : ''}" data-pick="${s.id}"><span class="pbadge ${p.cls.replace(' dim', '')}">${p.text}</span><span class="pname"><b>${esc(s.name)}</b><small>${esc(B[s.b].n)}</small>${(s.flag || s.access) ? `<small class="meta">${flagB(s)}${accB(s)}</small>` : ''}</span><span class="pdist">${d == null ? '' : loc.status === 'far' ? `<b>${fmtDist(d)}</b>` : `<b>${walkMinutes(d)} min</b><small>${fmtDist(d)}</small>`}</span></button></li>`; }).join('')}</ul>` : `<p class="scrib" style="text-align:center">No bathrooms match. Try fewer filters.</p>`);
 }
 const selTop = sel => Math.max(0, sel.offsetTop - ($('#handle')?.offsetHeight || 0) - 14);
 function selectSpot(id, fly = true) {
@@ -276,8 +279,9 @@ function gottaGo() {
   const never = neverIds();
   const pick = strict => SPOTS.filter(s => s.campus === cur.campus && !never.has(s.id) && !(S.ratings[s.id] && S.ratings[s.id].score <= 3)
       && (!strict || (matches(s) && (!s.flag || S.ratings[s.id]?.score >= 7))))
-    .map(s => ({ s, d: distTo(s), r: S.ratings[s.id]?.score || 5 }))
-    .sort((a, b) => (a.d - b.d) - (b.r - a.r) * 25)[0]; // each rating point is worth ~25 m of extra walking
+    // each rating point above 5 is worth ~25 m of extra walking (capped at 100 m); below 5 costs 25 m/point
+    .map(s => { const d = distTo(s), r = S.ratings[s.id]?.score || 5; return { s, d, r, key: d - 25 * Math.min(r - 5, 4) }; })
+    .sort((a, b) => a.key - b.key)[0];
   let best = pick(true), fellBack = false;
   if (!best) { best = pick(false); fellBack = true; }
   if (!best) { toast('No bathrooms left: all are on your Avoid list or rated 3 or lower.'); return; }
@@ -292,7 +296,7 @@ function openSpot(id) { const s = SP[id]; if (!s) return; curSpot = id; const r 
 function renderSpot() {
   const s = SP[curSpot], r = S.ratings[curSpot]; const inLists = S.lists.filter(l => l.items.some(i => i.spot === curSpot));
   $('#dlgBody').innerHTML = `<button class="x" data-close aria-label="Close">✕</button>
- <div class="mhead"><div><span class="bld">${esc(B[s.b].n)} · ${esc(floorTxt(s))}</span><h2>${esc(s.name)}</h2>${s.quirk ? `<p class="scrib" style="margin:4px 0">${esc(qq(s.quirk))}</p>` : ''}<span class="meta"><b>${G[s.g]}</b><b>${esc(stallTxt(s))}</b>${flagB(s)}${s.acc ? '<b>♿ accessible</b>' : ''}${s.single ? '<b>🔒 single</b>' : ''}</span></div><div id="mm">${mascot(mood(D.score), 110)}</div></div>
+ <div class="mhead"><div><span class="bld">${esc(B[s.b].n)} · ${esc(floorTxt(s))}</span><h2>${esc(s.name)}</h2>${s.quirk ? `<p class="scrib" style="margin:4px 0">${esc(qq(s.quirk))}</p>` : ''}<span class="meta"><b>${G[s.g]}</b><b>${esc(stallTxt(s))}</b>${flagB(s)}${accB(s)}${s.acc ? '<b>♿ accessible</b>' : ''}${s.single ? '<b>🔒 single</b>' : ''}</span></div><div id="mm">${mascot(mood(D.score), 110)}</div></div>
  <div class="sec"><h3>Your rating ${r ? `<span class="note" style="font-family:Nunito">· ${r.visits || 1} visit${(r.visits || 1) > 1 ? 's' : ''}</span>` : ''}</h3>${bubbles('score', D.score, true)}<div class="blbl" id="lbl-score">${D.score ? esc(LBL[D.score]) : 'Tap a number to rate.'}</div>
  <details ${Object.keys(D.subs).length ? 'open' : ''}><summary style="cursor:pointer;font-weight:800">Detailed scores (optional)</summary><div class="subs">${SUBS.map(([k, l]) => `<div class="row"><span>${l}</span>${bubbles(k, D.subs[k] || 0)}</div>`).join('')}</div></details>
  <label class="lbl" for="note" style="margin-top:12px">Private note</label><textarea id="note" maxlength="300" placeholder="Add a note…">${esc(D.note)}</textarea></div>
