@@ -136,7 +136,9 @@ function pinFor(s) {
   const z = n => (dim ? 0 : n), hid = dim ? ', hidden by filter' : '';
   if (neverIds().has(s.id)) return { text: '☠️', cls: 'never' + dim, z: z(1), aria: `${s.name}, on your Avoid list${hid}` };
   if (r) return { text: r.score === 10 ? '👑' : String(r.score), cls: `rated ${r.score >= 7 ? 'hi' : r.score <= 3 ? 'lo' : 'mid'}${dim}`, z: z(3), aria: `${s.name}, you rated ${r.score}${hid}` };
-  return { text: '💩', cls: 'unrated' + dim, z: z(2), aria: `${s.name}, not rated yet${hid}` };
+  // Often closed / ID-only / students advise against: same pin, drawn dashed and faded.
+  const warn = [s.flag && FLAG_TXT[s.flag], s.access].filter(Boolean);
+  return { text: '💩', cls: 'unrated' + (warn.length ? ' flagged' : '') + dim, z: z(2), aria: `${s.name}, not rated yet${warn.map(w => ', ' + w).join('')}${hid}` };
 }
 function ensureMap() {
   if (M) return;

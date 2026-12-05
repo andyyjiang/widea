@@ -87,7 +87,7 @@ export function createMap(el, { campus, spots, pinFor, ratingOf, neverIds, onSel
       node.tabIndex = p.cls.includes('dim') ? -1 : 0;
       outer.style.pointerEvents = p.cls.includes('dim') && selected !== s.id ? 'none' : '';
     }
-    applyGroups(true);
+    applyGroups(true); mergeOverlaps();
   }
   const zoomCls = () => el.classList.toggle('z-near', map.getZoom() >= 17.6);
   map.on('zoom', zoomCls); zoomCls();
@@ -106,11 +106,26 @@ export function createMap(el, { campus, spots, pinFor, ratingOf, neverIds, onSel
   }
   const shown = new Map();
   const show = (outer, v) => { if (shown.get(outer) !== v) { shown.set(outer, v); outer.style.display = v ? '' : 'none'; } };
+  const isShown = outer => shown.get(outer) !== false;
+  // Best rating among the visible spots, whether any is on the Avoid list, and whether all are flagged.
+  function summarize(live, never) {
+    let best = null;
+    for (const x of live) { const sc = ratingOf(x.s); if (sc != null && x.p.cls.startsWith('rated') && (!best || sc > best.sc)) best = { sc, cls: x.p.cls.replace(' dim', '') }; }
+    return { best, avoid: live.some(x => never.has(x.s.id)), flagged: live.length > 0 && live.every(x => x.p.cls.includes('flagged')) };
+  }
+  function paintCount(node, n, { best, avoid, flagged }, dim) {
+    node.querySelector('.mk-head').textContent = String(n);
+    node.querySelector('.grp-best').textContent = best ? String(best.sc) : '';
+    node.querySelector('.grp-best').hidden = !best;
+    node.querySelector('.grp-avoid').hidden = !avoid;
+    node.className = `mk grp${best ? ' ' + best.cls : ''}${flagged ? ' flagged' : ''}${dim ? ' dim' : ''}`;
+  }
   let lastGrouped = null;
   function applyGroups(force) {
     const grouped = map.getZoom() < GROUP_Z;
     if (!force && grouped === lastGrouped) return;
     lastGrouped = grouped;
+    clearMerge();
     const never = neverIds();
     for (const [b, list] of Object.entries(groups)) {
       const rest = list.filter(s => s.id !== selected);
@@ -119,24 +134,86 @@ export function createMap(el, { campus, spots, pinFor, ratingOf, neverIds, onSel
       show(outer, grouped && rest.length > 0);
       if (!rest.length) continue;
       const live = rest.map(s => ({ s, p: pinFor(s) })).filter(x => !x.p.cls.includes('dim'));
-      const n = live.length, dim = n === 0;
-      // Show the best rating among the visible spots, and whether any of them is on the Avoid list.
-      let best = null;
-      for (const x of live) { const sc = ratingOf(x.s); if (sc != null && x.p.cls.startsWith('rated') && (!best || sc > best.sc)) best = { sc, cls: x.p.cls.replace(' dim', '') }; }
-      const avoid = live.some(x => never.has(x.s.id));
-      node.querySelector('.mk-head').textContent = String(dim ? rest.length : n);
-      node.querySelector('.grp-best').textContent = best ? String(best.sc) : '';
-      node.querySelector('.grp-best').hidden = !best;
-      node.querySelector('.grp-avoid').hidden = !avoid;
-      node.className = `mk grp${best ? ' ' + best.cls : ''}${dim ? ' dim' : ''}`;
-      node.setAttribute('aria-label', `${BUILDINGS[b].n}, ${dim ? rest.length : n} bathroom${(dim ? rest.length : n) === 1 ? '' : 's'}${best ? ', best rated ' + best.sc : ''}${dim ? ', hidden by filter' : ''}`);
+      const n = live.length, dim = n === 0, sum = summarize(live, never);
+      grpLive[b] = live.map(x => x.s);
+      paintCount(node, dim ? rest.length : n, sum, dim);
+      node.setAttribute('aria-label', `${BUILDINGS[b].n}, ${dim ? rest.length : n} bathroom${(dim ? rest.length : n) === 1 ? '' : 's'}${sum.best ? ', best rated ' + sum.best.sc : ''}${dim ? ', hidden by filter' : ''}`);
       node.tabIndex = dim ? -1 : 0;
       outer.style.zIndex = dim ? 0 : 4;
       outer.style.pointerEvents = dim ? 'none' : '';
     }
   }
-  map.on('zoom', () => applyGroups()); map.on('zoomend', () => applyGroups());
-  function expandGroup(list) {
+  const grpLive = {};
+
+  // ---- campus-wide zoom: merge markers that would overlap on screen into one count marker ----
+  const MERGE_Z = 16, MERGE_PX = 44;
+  const mergePool = [];
+  let mergeHidden = [];
+  function mergeMarker(i) {
+    if (mergePool[i]) return mergePool[i];
+    const outer = document.createElement('div');
+    outer.innerHTML = '<button type="button" class="mk grp"><span class="mk-head"></span><span class="mk-tail"></span><span class="grp-best" hidden></span><span class="grp-avoid" hidden></span></button>';
+    const m = { marker: new maplibregl.Marker({ element: outer, anchor: 'bottom' }).setLngLat([0, 0]), spots: [] };
+    outer.firstChild.addEventListener('click', e => { e.stopPropagation(); expandGroup(m.spots, true); });
+    show(outer, false); m.marker.addTo(map);
+    return (mergePool[i] = m);
+  }
+  function clearMerge() {
+    mergeHidden.forEach(o => show(o, true)); mergeHidden = [];
+    mergePool.forEach(m => show(m.marker.getElement(), false));
+  }
+  function mergeOverlaps() {
+    clearMerge();
+    if (map.getZoom() >= MERGE_Z) return;
+    // Visible, tappable markers: building count markers and single pins (not dim, not the selected pin).
+    let items = [];
+    for (const [b, mk] of Object.entries(grpMarkers)) {
+      const o = mk.getElement();
+      if (isShown(o) && !o.firstChild.classList.contains('dim')) items.push({ outers: [o], ll: BUILDINGS[b].ll, spots: grpLive[b], w: 1 });
+    }
+    for (const s of spots) {
+      const o = markers[s.id].getElement();
+      if (s.id === selected || !isShown(o) || o.firstChild.classList.contains('dim')) continue;
+      items.push({ outers: [o], ll: s.ll, spots: [s], w: 1 });
+    }
+    // Greedy: biggest first, join any marker within MERGE_PX of a cluster's seed; repeat until nothing merges.
+    for (let pass = 0; pass < 8; pass++) {
+      items.forEach(it => { it.pt = map.project(it.ll); });
+      items.sort((x, y) => y.spots.length - x.spots.length);
+      const out = [];
+      let merged = false;
+      for (const it of items) {
+        const c = out.find(c => Math.hypot(c.pt.x - it.pt.x, c.pt.y - it.pt.y) < MERGE_PX);
+        if (!c) { out.push({ ...it, members: [it] }); continue; }
+        c.members.push(it); merged = true;
+      }
+      items = out.map(c => {
+        if (c.members.length === 1) return c.members[0];
+        const w = c.members.reduce((a, m) => a + m.w, 0);
+        const ll = [0, 1].map(k => c.members.reduce((a, m) => a + m.ll[k] * m.w, 0) / w);
+        return { outers: c.members.flatMap(m => m.outers), ll, spots: c.members.flatMap(m => m.spots), w };
+      });
+      if (!merged) break;
+    }
+    const never = neverIds();
+    let i = 0;
+    for (const it of items) {
+      if (it.outers.length < 2) continue;
+      const m = mergeMarker(i++), outer = m.marker.getElement(), node = outer.firstChild;
+      m.spots = it.spots;
+      it.outers.forEach(o => { show(o, false); mergeHidden.push(o); });
+      const sum = summarize(it.spots.map(s => ({ s, p: pinFor(s) })), never);
+      paintCount(node, it.spots.length, sum, false);
+      node.setAttribute('aria-label', `${it.spots.length} bathrooms${sum.best ? ', best rated ' + sum.best.sc : ''}, tap to zoom in`);
+      outer.style.zIndex = 4;
+      m.marker.setLngLat(it.ll);
+      show(outer, true);
+    }
+  }
+  map.on('zoom', () => applyGroups());
+  map.on('zoomend', () => applyGroups());
+  map.on('moveend', mergeOverlaps);
+  function expandGroup(list, merged) {
     const b = new maplibregl.LngLatBounds();
     list.forEach(s => b.extend(s.ll));
     setFollow(false);
@@ -144,8 +221,8 @@ export function createMap(el, { campus, spots, pinFor, ratingOf, neverIds, onSel
     const opts = { padding: fp, maxZoom: 18.5, duration: 800 };
     map.setPadding({ top: 0, right: 0, bottom: 0, left: 0 });
     const cam = map.cameraForBounds(b, opts);
-    if (cam && cam.zoom >= 17.6) fitTo(b, opts);
-    else map.flyTo({ center: b.getCenter(), zoom: 17.6, padding: pad, duration: 800 });
+    if (cam && (cam.zoom >= 17.6 || (merged && cam.zoom > map.getZoom() + 0.5))) fitTo(b, opts);
+    else map.flyTo({ center: b.getCenter(), zoom: merged ? Math.max(17.6, map.getZoom() + 1) : 17.6, padding: pad, duration: 800 });
   }
 
   // ---- the blue dot ----
@@ -234,7 +311,11 @@ export function createMap(el, { campus, spots, pinFor, ratingOf, neverIds, onSel
     selected = id; refreshPins();
     if (id && fly) {
       const s = spots.find(x => x.id === id);
-      map.flyTo({ center: s.ll, zoom: Math.max(map.getZoom(), 17.4), duration: 900, padding: pad });
+      // If the user is on campus and close by, frame both the blue dot and the pin.
+      if (me && metersBetween(me.ll, campus.center) <= 3000 && metersBetween(me.ll, s.ll) <= 1200) {
+        const fp = fitPad(); fp.top += 40; // room for the pin standing above its point
+        fitTo(new maplibregl.LngLatBounds(me.ll, me.ll).extend(s.ll), { padding: fp, maxZoom: 18, duration: 900 });
+      } else map.flyTo({ center: s.ll, zoom: Math.max(map.getZoom(), 17.4), duration: 900, padding: pad });
       setFollow(false);
     }
   }

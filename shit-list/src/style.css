@@ -59,6 +59,8 @@ nav.tabs a.on{background:var(--gold);color:#2b1010;border-color:#2b1010}
 .mk.sel .mk-head.mk-head.mk-head{background:#990000;color:#ffcc00;transform:scale(1.3);animation:pinpop .5s}
 .mk.sel{z-index:5}
 .mk.dim{opacity:.3;pointer-events:none}
+.mk.flagged .mk-head{border-style:dashed;opacity:.75}
+.mk.sel.flagged .mk-head{border-style:solid;opacity:1}
 .mk.grp .mk-head{box-shadow:0 0 0 2px #fffdf6,0 0 0 4px #2b1010;font-size:17px}
 .grp-best{position:absolute;top:-6px;right:-9px;min-width:20px;height:20px;padding:0 4px;border-radius:10px;background:#990000;color:#fff;border:2px solid #fffdf6;font:800 11px/16px Nunito,system-ui,sans-serif;text-align:center;pointer-events:none}
 .grp-avoid{position:absolute;top:-4px;left:-7px;width:14px;height:14px;border-radius:50%;background:#3a2626;border:2px solid #fffdf6;pointer-events:none}
