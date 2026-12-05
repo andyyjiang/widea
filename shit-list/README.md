@@ -4,7 +4,7 @@ USC campus bathroom rankings: a live map that shows where you are and walks you 
 
 - Live site: https://andyyjiang.github.io/widea/#usc (deployed by `.github/workflows/shit-list-pages.yml` on every push to `main` that touches `shit-list/`)
 - Map: MapLibre GL with free OpenFreeMap tiles (no API key). Walking routes from the public OSRM foot router at routing.openstreetmap.de.
-- Building locations come from OpenStreetMap. The individual bathrooms in `src/data.js` are sample data.
+- Building locations come from OpenStreetMap. The bathrooms in `src/data.js` come from `reports/Best USC bathrooms.md` (r/USC threads and USC’s all-gender restroom list).
 - Ratings and lists are saved in the browser (`src/store.js`). Swap that file for a real backend (e.g. Supabase) to share public reviews between people.
 
 ## Run locally

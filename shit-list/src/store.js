@@ -11,6 +11,4 @@ export function save(state) {
   try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* private mode: keep going in memory */ }
 }
 
-const ADJ = ['Phantom', 'Majestic', 'Sneaky', 'Golden', 'Cardinal', 'Midnight', 'Anxious', 'Royal', 'Tactical', 'Humble'];
-const NOUN = ['Flusher', 'Plunger', 'Squatter', 'Deuce Lord', 'Throne Sitter', 'Paper Bandit', 'Bowl Whisperer', 'Stall Ranger'];
-export const genHandle = () => ADJ[(Math.random() * ADJ.length) | 0] + ' ' + NOUN[(Math.random() * NOUN.length) | 0];
+export const genHandle = () => 'User ' + String((Math.random() * 10000) | 0).padStart(4, '0');
