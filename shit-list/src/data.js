@@ -163,6 +163,18 @@ export const LBL = ['Not rated', 'Terrible', 'Very bad', 'Bad', 'Poor', 'Okay', 
 export const SUBS = [['clean', 'Cleanliness 🧼'], ['priv', 'Privacy 🤫'], ['tp', 'TP quality 🧻'], ['peak', 'Availability at busy times ⏰'], ['vibes', 'Comfort ✨']];
 export const TAGS = ['clean', 'dirty', 'quiet', 'busy', 'single-stall', 'good TP', 'bad TP', 'out of order'];
 export const G = { all: 'All-gender', m: 'Men’s', w: 'Women’s', mw: 'Men’s & women’s', u: 'Not specified' };
-export const floorTxt = s => (s.floor === '?' ? '' : s.floor === 'B' ? 'Basement' : s.floor === 'LL' || s.floor === 'L' ? 'Lower level' : 'Floor ' + s.floor);
+export const floorTxt = s => (s.floor === '?' ? '' : s.floor === 'B' ? 'Basement' : s.floor === 'LL' || s.floor === 'L' ? 'Lower level'
+  : s.floor === 'Upper' ? 'Upper floors' : /[–,]/.test(s.floor) ? 'Floors ' + s.floor : 'Floor ' + s.floor);
 export const FLAG_TXT = { neg: 'Students advise against', restricted: 'Resident must open the door' };
+// Per-spot warning text, counted and dated from the report's "The worst list" section and its th1 row.
+const FLAG_NOTE = {
+  lvx: 'Negative comments in 3 threads (2019–2026)',
+  tpm: '3 negative comments (2019)',
+  j1: '1 negative comment (2026)',
+  x1: '1 negative comment (2019)',
+};
+export const flagTxt = s => (s.flag ? FLAG_NOTE[s.id] || FLAG_TXT[s.flag] : '');
+// Single-user entries whose name lists more than one room (e.g. "114C / 114D", "183A-B").
+const MULTI_ROOM = new Set(['w1', 'tp1', 'tp2', 'dh1', 'h1', 'as1', 'o1', 'hd1']);
+export const singleTxt = s => (MULTI_ROOM.has(s.id) ? 'Single-user rooms' : 'Single-user room');
 export const stallTxt = s => (s.stalls === '?' ? 'Stalls: ?' : s.stalls + ' stall' + (s.stalls > 1 ? 's' : ''));

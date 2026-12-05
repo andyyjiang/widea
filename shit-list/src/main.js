@@ -1,5 +1,5 @@
 import './style.css';
-import { CAMPUSES, BUILDINGS as B, SPOTS, SP, LBL, SUBS, G, FLAG_TXT, migrate, floorTxt, stallTxt } from './data.js';
+import { CAMPUSES, BUILDINGS as B, SPOTS, SP, LBL, SUBS, G, flagTxt, singleTxt, migrate, floorTxt, stallTxt } from './data.js';
 import { createMap, metersBetween, walkMinutes, fmtDist } from './map.js';
 import { load, save, genHandle } from './store.js';
 
@@ -10,7 +10,7 @@ const clone = o => JSON.parse(JSON.stringify(o));
 let S = load();
 const persist = () => save(S);
 if (migrate(S)) persist();
-const flagB = s => (s.flag ? `<b>${FLAG_TXT[s.flag]}</b>` : '');
+const flagB = s => (s.flag ? `<b>${esc(flagTxt(s))}</b>` : '');
 const accB = s => (s.access ? `<b>${esc(s.access)}</b>` : '');
 const qq = t => (/^[“"]/.test(t) ? t : '“' + t + '”');
 
@@ -124,6 +124,8 @@ let confirmDel = null;
 
 /* ---------------- the map ---------------- */
 let M = null, loc = { status: 'idle' }, routeInfo = null, goPending = false, mapFailed = false;
+// Background re-route while walking: at most every 30 s, after moving more than 30 m from the route's start.
+let autoRouteAt = 0, autoRoutePending = false, manualRouting = false;
 const neverIds = () => new Set(S.lists.filter(l => l.id === 'never' || /never|avoid/i.test(l.name)).flatMap(l => l.items.map(i => i.spot)));
 function matches(s) {
   const q = cur.q.trim().toLowerCase(), r = S.ratings[s.id];
@@ -137,7 +139,7 @@ function pinFor(s) {
   if (neverIds().has(s.id)) return { text: '☠️', cls: 'never' + dim, z: z(1), aria: `${s.name}, on your Avoid list${hid}` };
   if (r) return { text: r.score === 10 ? '👑' : String(r.score), cls: `rated ${r.score >= 7 ? 'hi' : r.score <= 3 ? 'lo' : 'mid'}${dim}`, z: z(3), aria: `${s.name}, you rated ${r.score}${hid}` };
   // Often closed / ID-only / students advise against: same pin, drawn dashed and faded.
-  const warn = [s.flag && FLAG_TXT[s.flag], s.access].filter(Boolean);
+  const warn = [flagTxt(s), s.access].filter(Boolean);
   return { text: '💩', cls: 'unrated' + (warn.length ? ' flagged' : '') + dim, z: z(2), aria: `${s.name}, not rated yet${warn.map(w => ', ' + w).join('')}${hid}` };
 }
 function ensureMap() {
@@ -178,7 +180,19 @@ function onLocTick() {
   } else {
     document.querySelectorAll('#pList .pdist[data-d]').forEach(e => { const s = SP[e.dataset.d], h = pdistHtml(distTo(s)); if (e.innerHTML !== h) e.innerHTML = h; });
   }
+  checkRoute();
   renderSelStats();
+}
+function checkRoute() {
+  if (!routeInfo || !loc.me || metersBetween(loc.me.ll, routeInfo.from) <= 30) return;
+  routeInfo.stale = true;
+  if (Date.now() - autoRouteAt <= 30000 || autoRoutePending || manualRouting) return;
+  autoRouteAt = Date.now(); autoRoutePending = true;
+  const id = routeInfo.id;
+  M.routeTo(SP[id].ll, { fit: false, fallback: !!routeInfo.approx })
+    .then(r => { if (r && routeInfo && routeInfo.id === id) routeInfo = { id, ...r }; })
+    .catch(() => {})
+    .finally(() => { autoRoutePending = false; renderSelStats(); });
 }
 const ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
 const isWide = () => matchMedia('(min-width: 760px)').matches;
@@ -249,11 +263,13 @@ function renderStatus() {
   const mapMsg = mapFailed ? `<p class="locmsg">Map tiles didn't load. <button class="btn sm ghost" data-retrymap>Retry</button></p>` : '';
   el.innerHTML = `<div class="status">${mapMsg}${msg}</div>`;
 }
-const badges = s => `${s.g !== 'u' ? `<b>${G[s.g]}</b>` : ''}${s.stalls !== '?' ? `<b>${esc(stallTxt(s))}</b>` : ''}${flagB(s)}${accB(s)}${s.single ? '<b>🔒 single</b>' : ''}`;
+const badges = s => `${s.g !== 'u' ? `<b>${G[s.g]}</b>` : ''}${s.single ? `<b>${singleTxt(s)}</b>` : s.stalls !== '?' ? `<b>${esc(stallTxt(s))}</b>` : ''}${flagB(s)}${accB(s)}`;
 const bldLine = s => { const f = floorTxt(s); return esc(B[s.b].n) + (f ? ' · ' + esc(f) : ''); };
 // Walk time and distance for the selected spot (route if we have one, else a straight-line estimate).
 function selWalk(s) {
-  const d = distTo(s), ri = routeInfo && routeInfo.id === s.id ? routeInfo : null, far = loc.status === 'far';
+  const d = distTo(s), far = loc.status === 'far';
+  // A stale or straight-line route shows the live straight-line estimate instead of its own numbers.
+  const ri = routeInfo && routeInfo.id === s.id && !routeInfo.stale && !(routeInfo.approx && d != null) ? routeInfo : null;
   return { ri, min: ri ? ri.minutes : d != null && !far ? walkMinutes(d) : null, dist: ri ? fmtDist(ri.meters) : d != null ? fmtDist(d) : null };
 }
 function selMiniText(s) { const w = selWalk(s); return w.dist == null ? '' : w.min == null ? w.dist : `${w.min} min walk · ${w.dist}`; }
@@ -319,7 +335,8 @@ function selectSpot(id, fly = true) {
 async function routeMe(id) {
   if (!loc.me) { toast('Turn on location first so the route has a starting point.'); return; }
   const s = SP[id]; toast('Finding a walking route…');
-  const r = await M.routeTo(s.ll); if (!r) return;
+  manualRouting = true;
+  const r = await M.routeTo(s.ll).finally(() => { manualRouting = false; }); if (!r) return;
   routeInfo = { id, ...r }; renderSel();
   toast(`${r.minutes} min walk to ${s.name}.`);
 }

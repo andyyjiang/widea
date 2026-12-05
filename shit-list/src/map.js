@@ -117,10 +117,13 @@ export function createMap(el, { campus, spots, pinFor, ratingOf, neverIds, onSel
   }
   function paintCount(node, n, { best, avoid, flagged }, dim) {
     node.querySelector('.mk-head').textContent = String(n);
-    node.querySelector('.grp-best').textContent = best ? String(best.sc) : '';
-    node.querySelector('.grp-best').hidden = !best;
+    // The head stays neutral so the number reads as a count; the rating tier colors only the badge.
+    const badge = node.querySelector('.grp-best');
+    badge.textContent = best ? String(best.sc) : '';
+    badge.hidden = !best;
+    badge.className = `grp-best${best ? ' ' + best.cls.replace('rated', '').trim() : ''}`;
     node.querySelector('.grp-avoid').hidden = !avoid;
-    node.className = `mk grp${best ? ' ' + best.cls : ''}${flagged ? ' flagged' : ''}${dim ? ' dim' : ''}`;
+    node.className = `mk grp${flagged ? ' flagged' : ''}${dim ? ' dim' : ''}`;
   }
   let lastGrouped = null;
   function applyGroups(force) {
@@ -321,24 +324,30 @@ export function createMap(el, { campus, spots, pinFor, ratingOf, neverIds, onSel
 
   // ---- walking route ----
   let routeReq = 0;
-  async function routeTo(to) {
+  async function routeTo(to, opts = {}) {
     if (!me) return null;
-    const id = ++routeReq;
+    const id = ++routeReq, from = [...me.ll];
     let r;
     try {
       const ctl = AbortSignal.timeout ? AbortSignal.timeout(8000) : undefined;
-      const res = await fetch(`${ROUTER}${me.ll.join(',')};${to.join(',')}?overview=full&geometries=geojson`, { signal: ctl });
+      const res = await fetch(`${ROUTER}${from.join(',')};${to.join(',')}?overview=full&geometries=geojson`, { signal: ctl });
       const j = await res.json();
       if (j.code !== 'Ok' || !j.routes?.length) throw new Error('no route');
-      const rt = j.routes[0];
+      const rt = j.routes[0], c = rt.geometry.coordinates;
+      // The router snaps the start to the nearest path; start the line at the blue dot itself.
+      if (c.length && metersBetween(c[0], from) > 3) c.unshift(from);
       r = { geometry: rt.geometry, meters: rt.distance, minutes: Math.max(1, Math.round(rt.duration / 60)), approx: false };
     } catch {
-      const m = metersBetween(me.ll, to);
-      r = { geometry: { type: 'LineString', coordinates: [me.ll, to] }, meters: m, minutes: walkMinutes(m), approx: true };
+      // Background re-routes keep the current line instead of swapping in a straight one.
+      if (opts.fallback === false) return null;
+      const m = metersBetween(from, to);
+      r = { geometry: { type: 'LineString', coordinates: [from, to] }, meters: m, minutes: walkMinutes(m), approx: true };
     }
+    r.from = from;
     if (id !== routeReq) return null;
     lastRoute = { type: 'Feature', geometry: r.geometry };
     whenReady(() => map.getSource('route').setData(lastRoute));
+    if (opts.fit === false) return r;
     const b = new maplibregl.LngLatBounds();
     r.geometry.coordinates.forEach(c => b.extend(c)); b.extend(to); b.extend(me.ll);
     setFollow(false);
