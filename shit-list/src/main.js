@@ -1,0 +1,389 @@
+import './style.css';
+import { CAMPUSES, BUILDINGS as B, SPOTS, SP, LBL, SUBS, TAGS, G } from './data.js';
+import { createMap, metersBetween, walkMinutes, fmtDist } from './map.js';
+import { load, save, genHandle } from './store.js';
+
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const $ = s => document.querySelector(s);
+const clone = o => JSON.parse(JSON.stringify(o));
+
+let S = load();
+const persist = () => save(S);
+
+/* ---------------- whimsy helpers ---------------- */
+function toast(m) { const t = $('#toast'); t.textContent = m; t.hidden = false; clearTimeout(t._t); t._t = setTimeout(() => (t.hidden = true), 2800); }
+function boom(n = 26, set = ['💩', '✨', '🧻', '👑', '🎉']) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  for (let i = 0; i < n; i++) {
+    const e = document.createElement('span'); e.className = 'confetti'; e.textContent = set[i % set.length];
+    e.style.left = Math.random() * 100 + 'vw'; e.style.animationDelay = Math.random() * 0.5 + 's'; e.style.fontSize = 1.2 + Math.random() * 1.4 + 'rem';
+    document.body.appendChild(e); setTimeout(() => e.remove(), 2300);
+  }
+}
+const mood = v => (!v ? 'meh' : v <= 2 ? 'sick' : v <= 4 ? 'sad' : v <= 6 ? 'meh' : v <= 9 ? 'happy' : 'ecstatic');
+function mascot(m = 'happy', size = 120) {
+  const mouth = { sick: '<path d="M50 74 q10 -8 20 0" fill="none" stroke="#2b1010" stroke-width="3" stroke-linecap="round"/><text x="78" y="56" font-size="14">🤢</text>', sad: '<path d="M50 76 q10 -7 20 0" fill="none" stroke="#2b1010" stroke-width="3" stroke-linecap="round"/><circle cx="74" cy="66" r="2.5" fill="#6cc3ff"/>', meh: '<path d="M50 73 h20" stroke="#2b1010" stroke-width="3" stroke-linecap="round"/>', happy: '<path d="M48 70 q12 12 24 0" fill="none" stroke="#2b1010" stroke-width="3" stroke-linecap="round"/>', ecstatic: '<path d="M46 68 q14 20 28 0 z" fill="#990000" stroke="#2b1010" stroke-width="3"/><text x="2" y="30" font-size="16">✨</text><text x="96" y="40" font-size="14">✨</text>' }[m];
+  const eyes = m === 'ecstatic' ? '<path d="M44 62 l6 -5 l6 5 M64 62 l6 -5 l6 5" fill="none" stroke="#2b1010" stroke-width="3" stroke-linecap="round"/>' : m === 'sick' ? '<path d="M45 57 l8 8 M53 57 l-8 8 M67 57 l8 8 M75 57 l-8 8" stroke="#2b1010" stroke-width="3" stroke-linecap="round"/>' : '<circle cx="50" cy="61" r="4.5" fill="#2b1010"/><circle cx="70" cy="61" r="4.5" fill="#2b1010"/><circle cx="51.5" cy="59.5" r="1.5" fill="#fff"/><circle cx="71.5" cy="59.5" r="1.5" fill="#fff"/>';
+  return `<svg viewBox="0 0 120 150" width="${size}" height="${size * 1.25}" role="img" aria-label="Sir Flushington, a toilet in a plumed helmet, looking ${m}">
+ <path d="M36 30 Q52 -6 96 10 Q86 14 80 22 Q72 18 64 26 Q56 20 50 30 Z" fill="#990000" stroke="#2b1010" stroke-width="3" stroke-linejoin="round"/>
+ <path d="M48 26 Q66 8 90 12 M54 28 Q68 16 84 18" fill="none" stroke="#ffcc00" stroke-width="2"/>
+ <path d="M26 48 Q26 20 60 20 Q94 20 94 48 Z" fill="#ffcc00" stroke="#2b1010" stroke-width="3"/><path d="M60 22 V48" stroke="#2b1010" stroke-width="2"/>
+ <rect x="28" y="44" width="64" height="42" rx="10" fill="#fffdf6" stroke="#2b1010" stroke-width="3"/>
+ <rect x="80" y="50" width="12" height="5" rx="2" fill="#ffcc00" stroke="#2b1010" stroke-width="2"/>
+ ${eyes}<circle cx="42" cy="70" r="4" fill="#ff9aa2" opacity=".7"/><circle cx="78" cy="70" r="4" fill="#ff9aa2" opacity=".7"/>${mouth}
+ <ellipse cx="60" cy="92" rx="42" ry="9" fill="#fffdf6" stroke="#2b1010" stroke-width="3"/>
+ <path d="M20 94 Q22 126 50 130 H70 Q98 126 100 94" fill="#fffdf6" stroke="#2b1010" stroke-width="3"/>
+ <rect x="44" y="128" width="32" height="14" rx="4" fill="#fffdf6" stroke="#2b1010" stroke-width="3"/>
+ <path d="M8 110 q6 -6 0 -12 q-6 -6 0 -12 M112 110 q6 -6 0 -12 q-6 -6 0 -12" fill="none" stroke="#8a5a2b" stroke-width="2" stroke-linecap="round" opacity="${m === 'sick' || m === 'sad' ? 1 : 0}"/></svg>`;
+}
+const squig = (w = 120, c = '#ffcc00') => `<svg width="${w}" height="12" viewBox="0 0 ${w} 12" aria-hidden="true"><path d="M2 6 ${Array.from({ length: Math.floor(w / 12) }, (_, i) => `q3 ${i % 2 ? 6 : -6} 6 0 t6 0`).join(' ')}" fill="none" stroke="${c}" stroke-width="3" stroke-linecap="round"/></svg>`;
+function floaties(n) {
+  const em = ['💩', '🧻', '✨', '🚽', '👑', '🪠', '⭐']; let s = '', seed = 7;
+  for (let i = 0; i < n; i++) { seed = (seed * 16807) % 2147483647; const x = seed % 100; seed = (seed * 16807) % 2147483647; const y = seed % 90; s += `<span class="floaty" aria-hidden="true" style="left:${x}%;top:${y}%;animation-delay:${(i * 0.37) % 4}s;font-size:${1.2 + (i % 4) * 0.5}rem">${em[i % em.length]}</span>`; }
+  return s;
+}
+function bubbles(key, v, big) {
+  v = +v || 0;
+  let h = `<div class="bubs ${big ? 'big' : ''}" role="radiogroup" aria-label="${esc(key === 'score' ? 'Overall rating' : (SUBS.find(s => s[0] === key) || [0, key])[1])}" data-k="${key}">`;
+  for (let n = 1; n <= 10; n++) h += `<button type="button" class="bub ${n <= v ? 'on' : ''}" role="radio" aria-checked="${n === v}" tabindex="${n === (v || 1) ? 0 : -1}" data-n="${n}" aria-label="${n}: ${LBL[n]}">${n === 10 ? '👑' : n}</button>`;
+  return h + '</div>';
+}
+function setBubs(g, v) { g.querySelectorAll('.bub').forEach(b => { const n = +b.dataset.n; b.classList.toggle('on', n <= v); b.setAttribute('aria-checked', n === v); b.tabIndex = n === (v || 1) ? 0 : -1; }); }
+
+/* ---------------- public reviews (local until a backend exists) ---------------- */
+function community(id) {
+  const r = S.ratings[id];
+  const rs = r && r.public && r.score ? [{ handle: S.handle, score: r.score, text: r.text, tags: r.tags, at: r.last, mine: true }] : [];
+  return { rs, avg: rs.length ? rs.reduce((a, x) => a + x.score, 0) / rs.length : 0 };
+}
+
+/* ---------------- routing ---------------- */
+const cur = { campus: null, view: 'pick', q: '', chip: 'all', sort: 'score', sel: null, sheet: 'peek' };
+const campus = () => CAMPUSES.find(c => c.slug === cur.campus);
+function route() {
+  const h = location.hash.slice(1).toLowerCase();
+  if (!h) { if (S.campus && CAMPUSES.find(c => c.slug === S.campus && c.live)) { location.replace('#' + S.campus); return; } cur.campus = null; cur.view = 'pick'; return render(); }
+  if (h === 'campuses') { cur.campus = null; cur.view = 'pick'; return render(); }
+  const [slug, view] = h.split('-'); const c = CAMPUSES.find(x => x.slug === slug);
+  if (!c || !c.live) { cur.campus = null; cur.view = 'pick'; render(); if (c) toast(c.name + ' isn’t live yet. Soon™'); return; }
+  cur.campus = slug; cur.view = ['ratings', 'lists'].includes(view) ? view : 'home';
+  if (S.campus !== slug) { S.campus = slug; persist(); }
+  render();
+}
+addEventListener('hashchange', () => { route(); scrollTo(0, 0); });
+
+/* ---------------- header + views ---------------- */
+function header() {
+  const c = campus(), v = cur.view;
+  $('#hdr').innerHTML = `<a class="logo" href="#${c ? c.slug : 'campuses'}"><span class="p">💩</span>Shit List${squig(110)}</a>
+ ${c ? `<a class="campuschip" href="#campuses" title="Change campus">${esc(c.name)} ✦ change</a>` : ''}
+ ${c ? `<nav class="tabs"><a href="#${c.slug}" class="${v === 'home' ? 'on' : ''}">🗺️ Map</a><a href="#${c.slug}-ratings" class="${v === 'ratings' ? 'on' : ''}">⭐ Ratings</a><a href="#${c.slug}-lists" class="${v === 'lists' ? 'on' : ''}">📜 Lists</a></nav>` : ''}
+ ${S.email ? `<span class="who" title="${esc(S.email)}">👤 ${esc(S.handle || S.email)}</span>` : ''}`;
+}
+function render() {
+  header();
+  const home = cur.view === 'home';
+  document.body.classList.toggle('mapmode', home);
+  $('#mapView').hidden = !home; $('#page').hidden = home;
+  if (home) { ensureMap(); renderPanel(); requestAnimationFrame(() => { M.resize(); layoutPad(); }); return; }
+  $('#page').innerHTML = cur.view === 'pick' ? vPick() : cur.view === 'ratings' ? vRatings() : vLists();
+}
+
+function vPick() {
+  return `<section class="hero band"><div class="wrap"><div>
+ <p class="scrib" style="color:var(--gold);margin:0">✦ a field guide to campus thrones ✦</p><h1>Shit List</h1>
+ <p>Find the nearest decent bathroom on a live map, rate it on a very serious 1–10 bubble scale, and keep a private ranking of your go-tos, your emergency backups, and the ones you’ll never visit again.</p>
+ <p class="scrib" style="color:var(--gold)">No sign-up needed to start ↓</p></div><div class="masc">${mascot('ecstatic', 200)}</div></div>${floaties(14)}</section>
+ <section class="band"><div class="wrap"><h2 style="font-size:2rem">Pick your campus</h2>${squig(160, '#990000')}
+ <div class="campuses">${CAMPUSES.map(c => `<button class="card campus" data-campus="${c.slug}" ${c.live ? '' : 'disabled'}>${c.live ? '<span class="stamp">OPEN FOR BUSINESS</span>' : ''}<h3>${esc(c.name)}</h3><div class="sw">${c.colors.map(x => `<i style="background:${x}"></i>`).join('')}</div><div class="note">${esc(c.full)}</div><div class="scrib" style="margin-top:6px;color:var(--redtx)">${esc(c.tag)}</div></button>`).join('')}</div>
+ <p class="note" style="margin-top:18px">USC students can go straight to <a href="#usc">/#usc</a>. Bookmark it for emergencies.</p></div></section>
+ <footer class="band"><div class="wrap scrib">Made with love and fiber 💩 · Not affiliated with USC · Bathroom details are sample data</div></footer>`;
+}
+
+function vRatings() {
+  const c = campus(); const rs = Object.entries(S.ratings).filter(([id]) => SP[id] && SP[id].campus === c.slug);
+  if (!rs.length) return `<section class="band"><div class="wrap"><div class="card empty">${mascot('meh', 120)}<h2>You haven’t rated a single throne.</h2><p class="scrib">Go forth and plop. Then come back and judge.</p><a class="btn" href="#${c.slug}">🗺️ Open the map</a></div></div></section>`;
+  const avg = rs.reduce((s, [, r]) => s + r.score, 0) / rs.length; const visits = rs.reduce((s, [, r]) => s + (r.visits || 1), 0);
+  const byB = {}; rs.forEach(([id, r]) => (byB[SP[id].b] = byB[SP[id].b] || []).push(r.score));
+  const mean = a => a.reduce((x, y) => x + y) / a.length;
+  const fav = Object.entries(byB).sort((a, b) => mean(b[1]) - mean(a[1]))[0];
+  const srt = { score: (a, b) => b[1].score - a[1].score, recent: (a, b) => (b[1].last || 0) - (a[1].last || 0), building: (a, b) => B[SP[a[0]].b].n.localeCompare(B[SP[b[0]].b].n) }[cur.sort]; rs.sort(srt);
+  return `<section class="band"><div class="wrap"><h1 style="font-size:clamp(2.2rem,5vw,3.2rem)">My Ratings ⭐</h1><p class="scrib" style="margin:4px 0;color:var(--muted)">Private. Only you can see these unless you shared one.</p>
+ <div class="stats"><div class="card stat"><b>${rs.length}</b>thrones judged</div><div class="card stat"><b>${avg.toFixed(1)}</b>your average</div><div class="card stat"><b>${visits}</b>logged visits 💩</div><div class="card stat"><b style="font-size:1.3rem">${esc(B[fav[0]].n)}</b>favorite building</div></div>
+ <div class="toolbar"><label for="sort" class="lbl" style="margin:0">Sort by</label><select id="sort" style="width:auto">${[['score', 'Score'], ['recent', 'Most recent'], ['building', 'Building']].map(([k, l]) => `<option value="${k}" ${cur.sort === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+ <div class="ratings">${rs.map(([id, r]) => `<div class="card rrow" data-spot="${id}" role="button" tabindex="0"><span class="blob">${r.score}</span><div><b>${esc(SP[id].name)}</b> <span class="note">${esc(B[SP[id].b].n)}</span><div class="scrib" style="color:var(--redtx)">${esc(LBL[r.score])}${r.note ? ` · <span style="color:var(--ink)">${esc(r.note.slice(0, 80))}</span>` : ''}</div></div><span class="note" style="text-align:right">${r.visits || 1} visit${(r.visits || 1) > 1 ? 's' : ''}<br>${r.public ? '🌍 public' : '🔒 private'}</span></div>`).join('')}</div></div></section>`;
+}
+
+function vLists() {
+  const c = campus();
+  if (!S.email) return `<section class="band"><div class="wrap"><div class="card empty">${mascot('happy', 130)}<h2>Your lists live here</h2><p class="scrib">Top 5s, emergency backups, never-agains. All private.</p><button class="btn red" id="startList">📜 Start my Shit List</button><p class="note">We’ll ask for your school email so your lists follow you around.</p></div></div></section>`;
+  return `<section class="band"><div class="wrap"><h1 style="font-size:clamp(2.2rem,5vw,3.2rem)">My Lists 📜</h1><p class="scrib" style="margin:4px 0;color:var(--muted)">Private, rankable, and judgmental. Drag to reorder.</p>
+ <form id="newList" class="toolbar"><input type="text" id="newListName" maxlength="40" placeholder="New list name, e.g. “Dates I’d take here”" aria-label="New list name"><button class="btn" type="submit">➕ New list</button></form>
+ <div class="lists">${S.lists.map((l, li) => `<div class="card list" data-list="${li}"><h3>${esc(l.name)} <span class="note" style="font-family:Nunito">(${l.items.length})</span><button class="mini" style="margin-left:auto" data-dellist="${li}" title="Delete list">${confirmDel === li ? 'Sure? 🗑️' : '🗑️'}</button></h3>
+ ${l.items.length ? `<ol>${l.items.map((it, i) => { const s = SP[it.spot]; if (!s) return ''; const r = S.ratings[it.spot]; return `<li draggable="true" data-i="${i}"><span class="rank">${i + 1}</span><div><button class="li-name" data-spot="${s.id}">${esc(s.name)}</button> <span class="note">${esc(B[s.b].n)}${r ? ' · ' + r.score + '/10' : ''}</span><input type="text" class="li-note" data-note="${i}" maxlength="80" value="${esc(it.note || '')}" placeholder="add a scribble…" aria-label="Note for ${esc(s.name)}"></div><span><button class="mini" data-mv="-1" data-i="${i}" aria-label="Move up">⬆</button><button class="mini" data-mv="1" data-i="${i}" aria-label="Move down">⬇</button><button class="mini" data-rm="${i}" aria-label="Remove">✕</button></span></li>`; }).join('')}</ol>` : `<p class="scrib" style="text-align:center">Emptier than Leavey at 8am on a Friday. 🧻</p>`}
+ <select data-addto="${li}" aria-label="Add a spot to ${esc(l.name)}"><option value="">➕ Add a throne…</option>${SPOTS.filter(s => s.campus === c.slug && !l.items.some(x => x.spot === s.id)).map(s => `<option value="${s.id}">${esc(B[s.b].n)} · ${esc(s.name)}</option>`).join('')}</select></div>`).join('')}</div></div></section>`;
+}
+let confirmDel = null;
+
+/* ---------------- the map ---------------- */
+let M = null, loc = { status: 'idle' }, routeInfo = null, goPending = false;
+const neverIds = () => new Set(S.lists.filter(l => /never/i.test(l.name)).flatMap(l => l.items.map(i => i.spot)));
+function matches(s) {
+  const q = cur.q.trim().toLowerCase(), r = S.ratings[s.id];
+  if (q && !(s.name + ' ' + B[s.b].n + ' ' + s.quirk).toLowerCase().includes(q)) return false;
+  switch (cur.chip) { case 'single': return s.single; case 'acc': return s.acc; case 'allg': return s.g === 'all'; case 'mine': return !!r; case 'good': return r ? r.score >= 7 : false; default: return true; }
+}
+function pinFor(s) {
+  const r = S.ratings[s.id], dim = matches(s) ? '' : ' dim';
+  if (neverIds().has(s.id)) return { text: '☠️', cls: 'never' + dim, z: 1, aria: `${s.name}, on your Never Again list` };
+  if (r) return { text: r.score === 10 ? '👑' : String(r.score), cls: `rated ${r.score >= 7 ? 'hi' : r.score <= 3 ? 'lo' : 'mid'}${dim}`, z: 3, aria: `${s.name}, you rated ${r.score}` };
+  return { text: '💩', cls: 'unrated' + dim, z: 2, aria: `${s.name}, not rated yet` };
+}
+function ensureMap() {
+  if (M) return;
+  const c = campus();
+  M = createMap($('#map'), {
+    campus: c, spots: SPOTS.filter(s => s.campus === c.slug), pinFor,
+    onSelect: id => selectSpot(id, false),
+    onLocation: l => { loc = l; renderStatus(); renderList(); renderSel(); if (goPending && l.me) { goPending = false; gottaGo(); } if (['denied', 'error', 'unavailable', 'insecure'].includes(l.status)) goPending = false; },
+    onFollowChange: f => $('#locBtn')?.classList.toggle('on', f),
+  });
+  // Ask for location right away only if the browser already allowed it.
+  navigator.permissions?.query({ name: 'geolocation' }).then(p => { if (p.state === 'granted') M.locate(); }).catch(() => {});
+  addEventListener('resize', layoutPad);
+}
+const isWide = () => matchMedia('(min-width: 760px)').matches;
+function layoutPad() {
+  if (!M) return;
+  const p = $('#panel');
+  const h = isWide() ? 0 : Math.round(p.getBoundingClientRect().height);
+  document.documentElement.style.setProperty('--sheetH', h + 'px');
+  if (isWide()) M.setPadding({ left: p.offsetWidth + 16, bottom: 0 });
+  else M.setPadding({ left: 0, bottom: Math.min(h, innerHeight * 0.6) });
+}
+function setSheet(s) {
+  cur.sheet = s; $('#panel').dataset.sheet = s;
+  // set the map's padding to the sheet's target height right away so camera moves frame the visible part
+  const H = $('#mapView').clientHeight, h = s === 'peek' ? 200 : s === 'half' ? H * 0.48 : H - 12;
+  if (M && !isWide()) { document.documentElement.style.setProperty('--sheetH', Math.round(h) + 'px'); M.setPadding({ left: 0, bottom: Math.min(h, H * 0.6) }); }
+  setTimeout(layoutPad, 320);
+}
+
+function distTo(s) { return loc.me ? metersBetween(loc.me.ll, s.ll) : null; }
+function renderPanel() {
+  const p = $('#panel'); p.dataset.sheet = cur.sheet;
+  const chips = [['all', 'All'], ['good', '😍 My 7+'], ['mine', 'Rated by me'], ['single', '🔒 Single'], ['acc', '♿ Accessible'], ['allg', 'All-gender']];
+  p.innerHTML = `<button class="handle" id="handle" aria-label="Expand or collapse panel"><span></span></button>
+  <div id="pStatus"></div>
+  <button class="btn red go" id="goBtn">💩 Gotta go <b>NOW</b></button>
+  <div id="pSel"></div>
+  <div class="psearch"><input type="search" id="q" placeholder="🔍 Search thrones or buildings" value="${esc(cur.q)}" aria-label="Search bathrooms">
+  <div class="chips">${chips.map(([k, l]) => `<button class="chip ${cur.chip === k ? 'on' : ''}" data-chip="${k}">${l}</button>`).join('')}</div></div>
+  <div id="pList"></div>`;
+  renderStatus(); renderSel(); renderList(); layoutPad();
+}
+function renderStatus() {
+  const el = $('#pStatus'); if (!el) return;
+  const c = campus(), st = loc.status;
+  const tele = `<button class="linkbtn" data-teleport>🎭 Not on campus? Teleport me to ${esc(c.landmark.name)}</button>`;
+  const msg = {
+    idle: `<button class="btn locbig" data-locate>📍 Show me where I am</button>${tele}`,
+    asking: `<p class="locmsg">📡 Asking your phone where you are…</p>`,
+    on: `<p class="locmsg"><span class="live"></span> You’re on the map · ±${Math.round(loc.me?.acc || 0)} m</p>`,
+    far: `<p class="locmsg">🛫 You’re ${fmtDist(loc.me ? metersBetween(loc.me.ll, c.center) : 0)} from ${esc(c.name)}. The thrones will wait.</p>${tele}`,
+    demo: `<p class="locmsg">🎭 Demo mode: you’re standing at ${esc(c.landmark.name)}</p><button class="linkbtn" data-reallocate>📍 Use my real location instead</button>`,
+    denied: `<p class="locmsg">🙈 Location is blocked. Allow it in your browser’s site settings to see yourself on the map.</p>${tele}`,
+    error: `<p class="locmsg">🤷 Couldn’t find you. Try again outside or by a window.</p><button class="btn sm ghost" data-locate>Try again</button> ${tele}`,
+    unavailable: `<p class="locmsg">This browser can’t share location.</p>${tele}`,
+    insecure: `<p class="locmsg">Location only works over https (or localhost).</p>${tele}`,
+  }[st] || '';
+  el.innerHTML = `<div class="status">${msg}</div>`;
+}
+function renderSel() {
+  const el = $('#pSel'); if (!el) return;
+  const s = SP[cur.sel]; if (!s) { el.innerHTML = ''; return; }
+  const r = S.ratings[s.id], d = distTo(s), ri = routeInfo && routeInfo.id === s.id ? routeInfo : null;
+  const inLists = S.lists.filter(l => l.items.some(i => i.spot === s.id));
+  const [lng, lat] = s.ll;
+  el.innerHTML = `<div class="selcard"><button class="x" data-unsel aria-label="Close">✕</button>
+  <span class="bld">${esc(B[s.b].n)} · Floor ${esc(s.floor)}</span><h3>${esc(s.name)}</h3>
+  <p class="scrib" style="margin:2px 0 6px">“${esc(s.quirk)}”</p>
+  <span class="meta"><b>${G[s.g]}</b><b>${s.stalls} stall${s.stalls > 1 ? 's' : ''}</b>${s.acc ? '<b>♿ accessible</b>' : ''}${s.single ? '<b>🔒 single</b>' : ''}</span>
+  <div class="selstats">
+   <div><b>${ri ? ri.minutes + ' min' : d != null ? '~' + walkMinutes(d) + ' min' : '—'}</b>walk${ri && !ri.approx ? '' : d != null ? ' (est.)' : ''}</div>
+   <div><b>${ri ? fmtDist(ri.meters) : d != null ? fmtDist(d) : '—'}</b>${ri && !ri.approx ? 'by foot' : 'away'}</div>
+   <div><b>${r ? (r.score === 10 ? '👑' : r.score) : '?'}</b>${r ? esc(LBL[r.score]) : 'you haven’t rated'}</div></div>
+  <div class="row2"><button class="btn sm" data-routeme>🚶 ${ri ? 'Re-route' : 'Walk me there'}</button><button class="btn sm ghost" data-rate="${s.id}">⭐ ${r ? 'Edit rating' : 'Rate it'}</button>
+  <select id="selAdd" style="width:auto" aria-label="Add to a list"><option value="">📜 ${inLists.length ? 'In ' + inLists.length + ' list' + (inLists.length > 1 ? 's' : '') : 'Add to list'}…</option>${S.lists.filter(l => !l.items.some(i => i.spot === s.id)).map(l => `<option value="${S.lists.indexOf(l)}">${esc(l.name)}</option>`).join('')}<option value="new">✨ New list…</option></select></div>
+  <p class="note" style="margin:8px 0 0">Turn-by-turn: <a href="https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}&travelmode=walking" target="_blank" rel="noopener">Google Maps</a> · <a href="https://maps.apple.com/?daddr=${lat},${lng}&dirflg=w" target="_blank" rel="noopener">Apple Maps</a>${ri && ri.approx ? ' · <span>route service busy, showing a straight line</span>' : ''}</p></div>`;
+}
+function renderList() {
+  const el = $('#pList'); if (!el) return;
+  const c = campus();
+  const items = SPOTS.filter(s => s.campus === c.slug && matches(s)).map(s => ({ s, d: distTo(s) }));
+  if (loc.me) items.sort((a, b) => a.d - b.d); else items.sort((a, b) => (S.ratings[b.s.id]?.score || 0) - (S.ratings[a.s.id]?.score || 0) || B[a.s.b].n.localeCompare(B[b.s.b].n));
+  el.innerHTML = `<h3 class="plh">${loc.me ? 'Nearest thrones' : 'All thrones'} <span class="note">${items.length}</span></h3>` + (items.length ? `<ul class="plist">${items.map(({ s, d }) => { const p = pinFor(s); return `<li><button class="prow ${cur.sel === s.id ? 'on' : ''}" data-pick="${s.id}"><span class="pbadge ${p.cls.replace(' dim', '')}">${p.text}</span><span class="pname"><b>${esc(s.name)}</b><small>${esc(B[s.b].n)}</small></span><span class="pdist">${d != null ? `<b>${walkMinutes(d)} min</b><small>${fmtDist(d)}</small>` : ''}</span></button></li>`; }).join('')}</ul>` : `<p class="scrib" style="text-align:center">No thrones match. Fewer filters, more options. 🧻</p>`);
+}
+function selectSpot(id, fly = true) {
+  cur.sel = id || null;
+  if (!id || (routeInfo && routeInfo.id !== id)) { routeInfo = null; M.clearRoute(); }
+  M.select(cur.sel, fly); renderSel(); renderList();
+  if (id && !isWide() && cur.sheet === 'peek') setSheet('half');
+  if (id) $('#pSel')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+}
+async function routeMe(id) {
+  if (!loc.me) { toast('Turn on location first (or teleport) so we know where you’re starting.'); return; }
+  const s = SP[id]; toast('Plotting the fastest path to relief…');
+  const r = await M.routeTo(s.ll); if (!r) return;
+  routeInfo = { id, ...r }; renderSel();
+  toast(`${r.minutes} min to ${s.name}. Walk briskly. 🏃`);
+}
+function gottaGo() {
+  if (!loc.me) {
+    if (['idle', 'error'].includes(loc.status)) { goPending = true; M.locate(); toast('Finding you first… 📡'); }
+    else if (loc.status === 'asking') { goPending = true; }
+    else toast('We need your location for that. Allow it, or teleport to campus.');
+    return;
+  }
+  const never = neverIds();
+  const cands = SPOTS.filter(s => s.campus === cur.campus && !never.has(s.id) && !(S.ratings[s.id] && S.ratings[s.id].score <= 3))
+    .map(s => ({ s, d: distTo(s), r: S.ratings[s.id]?.score || 5 }))
+    .sort((a, b) => (a.d - b.d) - (b.r - a.r) * 25); // each rating point is worth ~25 m of extra walking
+  const best = cands[0]; if (!best) { toast('Every option is on your Never Again list. Bold.'); return; }
+  boom(10, ['💩', '💨', '🏃']);
+  selectSpot(best.s.id, false); routeMe(best.s.id);
+}
+
+/* ---------------- spot rating modal ---------------- */
+let D = null, curSpot = null;
+function openSpot(id) { const s = SP[id]; if (!s) return; curSpot = id; const r = S.ratings[id]; D = r ? clone(r) : { score: 0, subs: {}, note: '', public: false, text: '', tags: [] }; D.subs = D.subs || {}; D.tags = D.tags || []; renderSpot(); $('#dlg').showModal(); }
+function renderSpot() {
+  const s = SP[curSpot], r = S.ratings[curSpot]; const inLists = S.lists.filter(l => l.items.some(i => i.spot === curSpot));
+  $('#dlgBody').innerHTML = `<button class="x" data-close aria-label="Close">✕</button>
+ <div class="mhead"><div><span class="bld">${esc(B[s.b].n)} · Floor ${esc(s.floor)}</span><h2>${esc(s.name)}</h2><p class="scrib" style="margin:4px 0">“${esc(s.quirk)}”</p><span class="meta"><b>${G[s.g]}</b><b>${s.stalls} stall${s.stalls > 1 ? 's' : ''}</b>${s.acc ? '<b>♿ accessible</b>' : ''}${s.single ? '<b>🔒 single</b>' : ''}</span></div><div id="mm">${mascot(mood(D.score), 110)}</div></div>
+ <div class="sec"><h3>Your verdict ${r ? `<span class="note" style="font-family:Nunito">· ${r.visits || 1} visit${(r.visits || 1) > 1 ? 's' : ''}</span>` : ''}</h3>${bubbles('score', D.score, true)}<div class="blbl" id="lbl-score">${D.score ? esc(LBL[D.score]) : 'Tap a bubble. Be honest.'}</div>
+ <details ${Object.keys(D.subs).length ? 'open' : ''}><summary style="cursor:pointer;font-weight:800">Nitty-gritty scores (optional)</summary><div class="subs">${SUBS.map(([k, l]) => `<div class="row"><span>${l}</span>${bubbles(k, D.subs[k] || 0)}</div>`).join('')}</div></details>
+ <label class="lbl" for="note" style="margin-top:12px">Private note to self</label><textarea id="note" maxlength="300" placeholder="third stall, NOT the first one…">${esc(D.note)}</textarea></div>
+ <div class="sec"><label class="row2" style="cursor:pointer"><input type="checkbox" id="pubToggle" ${D.public ? 'checked' : ''} style="width:22px;height:22px"> <b>Share publicly</b> <span class="note">as ${esc(S.handle || 'an anonymous handle')}</span></label>
+ <div id="pubBox" ${D.public ? '' : 'hidden'}><label class="lbl" for="rtext" style="margin-top:10px">Public review</label><textarea id="rtext" maxlength="500" placeholder="Tell the people what they need to know. No names, no photos of humans.">${esc(D.text)}</textarea><div class="tags">${TAGS.map(t => `<button type="button" class="chip ${D.tags.includes(t) ? 'on' : ''}" data-tag="${esc(t)}">${esc(t)}</button>`).join('')}</div></div></div>
+ <div class="sec row2"><button class="btn red" data-save>💩 Save my verdict</button>${r ? `<button class="btn ghost sm" data-again>🔁 I went again</button><button class="btn ghost sm" data-forget>Forget I was here</button>` : ''}</div>
+ <div class="sec"><h3>Lists</h3><div class="row2">${inLists.map(l => `<span class="chip on">${esc(l.name)}</span>`).join('')}<select id="addList" style="width:auto"><option value="">➕ Add to a list…</option>${S.lists.filter(l => !l.items.some(i => i.spot === curSpot)).map(l => `<option value="${S.lists.indexOf(l)}">${esc(l.name)}</option>`).join('')}<option value="new">✨ New list…</option></select></div>
+ <form id="mNewList" class="row2" style="margin-top:8px" hidden><input type="text" id="mNewName" maxlength="40" placeholder="List name" style="max-width:260px" aria-label="New list name"><button class="btn sm" type="submit">Create + add</button></form></div>
+ <div class="sec"><h3>Public reviews</h3><div id="revs"></div></div>`;
+  const c = community(curSpot);
+  $('#revs').innerHTML = c.rs.length ? c.rs.map(x => `<div class="rev"><div class="h"><span class="blob" style="width:34px;height:34px;font-size:1rem">${+x.score}</span>${esc(x.handle || 'Anonymous Flusher')} <span class="note">(you)</span></div>${x.text ? `<p>${esc(x.text)}</p>` : ''}${(x.tags || []).length ? `<div class="tags">${x.tags.map(t => `<span class="chip">${esc(t)}</span>`).join('')}</div>` : ''}</div>`).join('') : `<p class="scrib" style="margin:0">No public reviews yet. Be the first to christen it.</p>`;
+}
+function saveSpot() {
+  if (!D.score) { toast('Pick a bubble first, champ.'); return false; }
+  const old = S.ratings[curSpot]; D.note = $('#note').value; const rt = $('#rtext'); if (rt) D.text = rt.value;
+  if (D.public && !S.handle) S.handle = genHandle();
+  S.ratings[curSpot] = { ...D, visits: old ? old.visits || 1 : 1, history: [...((old && old.history) || []), { s: D.score, at: Date.now() }].slice(-20), last: Date.now() };
+  persist();
+  if (D.score === 10) boom(36); else if (D.score <= 2) boom(14, ['🤢', '💨', '🪠']); else boom(10, ['✨', '💩']);
+  toast(D.score === 10 ? 'ASCENDED. A throne for the ages. 👑' : 'Verdict saved. Privately. 🤫');
+  return true;
+}
+function afterChange() { if (M && cur.view === 'home') { M.refreshPins(); renderSel(); renderList(); } else if (cur.view !== 'home') render(); }
+
+/* ---------------- email gate (only for lists) ---------------- */
+let pending = null, emailState = 'ask', emailDomain = '', pendingEmail = '';
+function requireEmail(next) { if (S.email) return next(); pending = next; emailState = 'ask'; renderEmail(); $('#emailDlg').showModal(); setTimeout(() => $('#em')?.focus(), 50); }
+function renderEmail() {
+  $('#emailBody').innerHTML = `<button class="x" data-close-email aria-label="Close">✕</button>` + (emailState === 'ask'
+    ? `<div style="text-align:center">${mascot('happy', 90)}</div><h2 style="text-align:center">Lists need a home 🏠</h2><p style="text-align:center" class="scrib">Pop in your school email so your Shit List follows you around. No spam. Only plop.</p>
+ <form id="emailForm"><label class="lbl" for="em">School email</label><input type="email" id="em" required placeholder="tommy@usc.edu" autocomplete="email"><p class="note" id="emErr" hidden style="color:var(--redtx)"></p><button class="btn red" style="margin-top:12px;width:100%;justify-content:center" type="submit">Let me in 🚽</button></form><p class="note" style="text-align:center">Prototype: no magic link yet. @usc.edu emails go straight to USC.</p>`
+    : `<h2>Hmm, ${esc(emailDomain)} isn’t on the Shit List yet</h2><p class="scrib">Pick from the campuses we’ve scouted so far:</p><div class="campuses">${CAMPUSES.map(c => `<button class="card campus" data-pickc="${c.slug}" ${c.live ? '' : 'disabled'}><h3>${esc(c.name)}</h3><div class="sw">${c.colors.map(x => `<i style="background:${x}"></i>`).join('')}</div><div class="scrib" style="color:var(--redtx)">${esc(c.tag)}</div></button>`).join('')}</div><button class="btn ghost sm" style="margin-top:14px" data-back>← Use a different email</button>`);
+}
+function finishSignIn(email, slug) {
+  S.email = email; S.handle = S.handle || genHandle();
+  if (!S.lists.length) S.lists = [{ id: 'top5', name: '🏆 My Top 5', items: [] }, { id: 'backup', name: '🚨 Emergency Backups', items: [] }, { id: 'never', name: '☠️ Never Again', items: [] }];
+  persist(); $('#emailDlg').close(); boom(20);
+  const c = CAMPUSES.find(x => x.slug === slug);
+  toast(slug === 'usc' && emailDomain.endsWith('usc.edu') ? 'USC email detected. Fight on and flush! ✌️' : 'Welcome to ' + c.name + ', ' + S.handle + '!');
+  const go = pending; pending = null;
+  if (cur.campus !== slug) location.hash = slug + (cur.view === 'lists' ? '-lists' : ''); else render();
+  if (go) go();
+}
+function addToList(spotId, v, onNew) {
+  requireEmail(() => {
+    if (v === 'new' || !S.lists[+v]) { onNew(); return; }
+    S.lists[+v].items.push({ spot: spotId, note: '' }); persist(); afterChange(); if ($('#dlg').open) renderSpot();
+    toast('Added to ' + S.lists[+v].name + ' 📜');
+  });
+}
+
+/* ---------------- events ---------------- */
+document.addEventListener('click', e => {
+  const t = e.target.closest('button,a,[data-spot],[data-pick]'); if (!t) return; const d = t.dataset;
+  if (d.campus) { location.hash = d.campus; return; }
+  if (d.chip) { cur.chip = d.chip; document.querySelectorAll('[data-chip]').forEach(x => x.classList.toggle('on', x.dataset.chip === d.chip)); M.refreshPins(); renderList(); return; }
+  if ('locate' in d || t.id === 'locBtn') { M.locate(); return; }
+  if ('teleport' in d) { M.teleport(campus().landmark.lngLat); toast('Poof. You’re at ' + campus().landmark.name + '. 🎭'); return; }
+  if ('reallocate' in d) { M.stopDemo(); return; }
+  if (t.id === 'goBtn') { gottaGo(); return; }
+  if (t.id === 'handle') { setSheet(cur.sheet === 'peek' ? 'half' : cur.sheet === 'half' ? 'full' : 'peek'); return; }
+  if (d.pick) { selectSpot(d.pick); return; }
+  if ('unsel' in d) { selectSpot(null); return; }
+  if ('routeme' in d) { routeMe(cur.sel); return; }
+  if (d.rate) { openSpot(d.rate); return; }
+  if ('close' in d) { $('#dlg').close(); return; }
+  if ('closeEmail' in d) { pending = null; $('#emailDlg').close(); return; }
+  if (t.classList.contains('bub')) {
+    const g = t.closest('.bubs'), n = +d.n; setBubs(g, n); t.classList.remove('pop'); void t.offsetWidth; t.classList.add('pop');
+    if (g.dataset.k === 'score') { D.score = n; $('#lbl-score').textContent = LBL[n]; $('#mm').innerHTML = mascot(mood(n), 110); if (n === 10) boom(12); } else D.subs[g.dataset.k] = n;
+    return;
+  }
+  if ('save' in d) { if (saveSpot()) { $('#dlg').close(); afterChange(); } return; }
+  if ('again' in d) { const r = S.ratings[curSpot]; r.visits = (r.visits || 1) + 1; r.last = Date.now(); persist(); toast('Visit #' + r.visits + ' logged. A regular! 💩'); boom(8, ['💩']); renderSpot(); return; }
+  if ('forget' in d) { delete S.ratings[curSpot]; persist(); $('#dlg').close(); afterChange(); toast('Wiped from memory. Like it never happened.'); return; }
+  if (d.tag) { const i = D.tags.indexOf(d.tag); i < 0 ? D.tags.push(d.tag) : D.tags.splice(i, 1); t.classList.toggle('on'); return; }
+  if (d.spot) { e.preventDefault(); openSpot(d.spot); return; }
+  if (t.id === 'startList') { requireEmail(() => {}); return; }
+  if (d.dellist !== undefined) { const i = +d.dellist; if (confirmDel === i) { S.lists.splice(i, 1); confirmDel = null; persist(); } else { confirmDel = i; setTimeout(() => { if (confirmDel === i) { confirmDel = null; render(); } }, 4000); } render(); return; }
+  if (d.mv) { const li = +t.closest('[data-list]').dataset.list, i = +d.i, j = i + +d.mv; const it = S.lists[li].items; if (j < 0 || j >= it.length) return; [it[i], it[j]] = [it[j], it[i]]; persist(); render(); return; }
+  if (d.rm !== undefined) { const li = +t.closest('[data-list]').dataset.list; S.lists[li].items.splice(+d.rm, 1); persist(); render(); return; }
+  if (d.pickc) { finishSignIn(pendingEmail, d.pickc); return; }
+  if ('back' in d) { emailState = 'ask'; renderEmail(); return; }
+});
+document.addEventListener('submit', e => {
+  e.preventDefault(); const f = e.target;
+  if (f.id === 'emailForm') {
+    const v = $('#em').value.trim().toLowerCase(), err = $('#emErr');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) { err.hidden = false; err.textContent = 'That doesn’t look like an email. Try again, Trojan.'; return; }
+    pendingEmail = v; emailDomain = v.split('@')[1];
+    const c = CAMPUSES.find(x => x.live && x.domains.some(dm => emailDomain === dm || emailDomain.endsWith('.' + dm)));
+    if (c) finishSignIn(v, c.slug); else { emailState = 'pick'; renderEmail(); }
+    return;
+  }
+  if (f.id === 'newList') { const n = $('#newListName').value.trim(); if (!n) return toast('Name your list first.'); S.lists.push({ id: 'l' + Date.now(), name: n, items: [] }); persist(); render(); toast('List created. Now fill it.'); return; }
+  if (f.id === 'mNewList') { const n = $('#mNewName').value.trim(); if (!n) return; S.lists.push({ id: 'l' + Date.now(), name: n, items: [{ spot: curSpot, note: '' }] }); persist(); renderSpot(); afterChange(); toast('Added to ' + n + ' 📜'); return; }
+});
+document.addEventListener('change', e => {
+  const t = e.target;
+  if (t.id === 'sort') { cur.sort = t.value; render(); return; }
+  if (t.id === 'pubToggle') { D.public = t.checked; $('#pubBox').hidden = !t.checked; if (t.checked && !S.handle) { S.handle = genHandle(); persist(); D.note = $('#note').value; renderSpot(); } return; }
+  if (t.id === 'addList') { const v = t.value; t.value = ''; if (!v) return; addToList(curSpot, v, () => { const f = $('#mNewList'); if (f) { f.hidden = false; $('#mNewName').focus(); } }); return; }
+  if (t.id === 'selAdd') { const v = t.value; t.value = ''; if (!v) return; const id = cur.sel; addToList(id, v, () => openSpot(id)); return; }
+  if (t.dataset.addto !== undefined && t.value) { S.lists[+t.dataset.addto].items.push({ spot: t.value, note: '' }); persist(); render(); return; }
+  if (t.dataset.note !== undefined) { const li = +t.closest('[data-list]').dataset.list; S.lists[li].items[+t.dataset.note].note = t.value; persist(); return; }
+});
+document.addEventListener('input', e => { if (e.target.id === 'q') { cur.q = e.target.value; M.refreshPins(); renderList(); } });
+document.addEventListener('mouseover', e => { const b = e.target.closest('.bub'); if (!b) return; const g = b.closest('.bubs'), n = +b.dataset.n; g.classList.add('previewing'); g.querySelectorAll('.bub').forEach(x => x.classList.toggle('pv', +x.dataset.n <= n)); if (g.dataset.k === 'score') $('#lbl-score').textContent = n + ' · ' + LBL[n]; });
+document.addEventListener('mouseout', e => { const g = e.target.closest('.bubs'); if (!g || g.contains(e.relatedTarget)) return; g.classList.remove('previewing'); g.querySelectorAll('.pv').forEach(x => x.classList.remove('pv')); if (g.dataset.k === 'score' && D) $('#lbl-score').textContent = D.score ? LBL[D.score] : 'Tap a bubble. Be honest.'; });
+document.addEventListener('keydown', e => {
+  const b = e.target.closest?.('.bub');
+  if (b && ['ArrowRight', 'ArrowLeft', 'ArrowUp', 'ArrowDown'].includes(e.key)) { e.preventDefault(); const g = b.closest('.bubs'); const n = Math.min(10, Math.max(1, +b.dataset.n + (e.key === 'ArrowRight' || e.key === 'ArrowUp' ? 1 : -1))); const nb = g.querySelector(`[data-n="${n}"]`); nb.focus(); nb.click(); return; }
+  const p = e.target.closest?.('.rrow'); if (p && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); p.click(); }
+});
+// swipe the bottom sheet
+let sy = null;
+document.addEventListener('pointerdown', e => { if (e.target.closest('#handle')) sy = e.clientY; });
+document.addEventListener('pointerup', e => { if (sy == null) return; const dy = e.clientY - sy; sy = null; if (Math.abs(dy) < 30) return; const order = ['peek', 'half', 'full']; const i = order.indexOf(cur.sheet); setSheet(order[Math.max(0, Math.min(2, i + (dy < 0 ? 1 : -1)))]); e.preventDefault(); });
+// drag to reorder list items
+let drag = null;
+document.addEventListener('dragstart', e => { const li = e.target.closest?.('li[data-i]'); if (!li) return; drag = { l: +li.closest('[data-list]').dataset.list, i: +li.dataset.i }; li.classList.add('drag'); try { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', 'x'); } catch {} });
+document.addEventListener('dragover', e => { const li = e.target.closest?.('li[data-i]'); if (!li || !drag) return; e.preventDefault(); document.querySelectorAll('li.over').forEach(x => x.classList.remove('over')); li.classList.add('over'); });
+document.addEventListener('drop', e => { const li = e.target.closest?.('li[data-i]'); if (!li || !drag) return; e.preventDefault(); const l = +li.closest('[data-list]').dataset.list; if (l === drag.l) { const it = S.lists[l].items; const [m] = it.splice(drag.i, 1); it.splice(+li.dataset.i, 0, m); persist(); } drag = null; render(); });
+document.addEventListener('dragend', () => { drag = null; document.querySelectorAll('.drag,.over').forEach(x => x.classList.remove('drag', 'over')); });
+
+route();
