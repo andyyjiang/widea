@@ -25,7 +25,7 @@ function circle([lng, lat], radius, steps = 64) {
 }
 const empty = { type: 'FeatureCollection', features: [] };
 
-export function createMap(el, { campus, spots, pinFor, onSelect, onLocation, onFollowChange, onMapError }) {
+export function createMap(el, { campus, spots, pinFor, ratingOf, neverIds, onSelect, onLocation, onFollowChange, onMapError }) {
   const darkQ = matchMedia('(prefers-color-scheme: dark)');
   const map = new maplibregl.Map({
     container: el, style: STYLE(darkQ.matches), bounds: campus.bounds,
@@ -100,7 +100,7 @@ export function createMap(el, { campus, spots, pinFor, onSelect, onLocation, onF
   const grpMarkers = {};
   for (const [b, list] of Object.entries(groups)) {
     const outer = document.createElement('div');
-    outer.innerHTML = '<button type="button" class="mk grp"><span class="mk-head"></span><span class="mk-tail"></span></button>';
+    outer.innerHTML = '<button type="button" class="mk grp"><span class="mk-head"></span><span class="mk-tail"></span><span class="grp-best" hidden></span><span class="grp-avoid" hidden></span></button>';
     outer.firstChild.addEventListener('click', e => { e.stopPropagation(); expandGroup(list); });
     grpMarkers[b] = new maplibregl.Marker({ element: outer, anchor: 'bottom' }).setLngLat(BUILDINGS[b].ll).addTo(map);
   }
@@ -111,16 +111,25 @@ export function createMap(el, { campus, spots, pinFor, onSelect, onLocation, onF
     const grouped = map.getZoom() < GROUP_Z;
     if (!force && grouped === lastGrouped) return;
     lastGrouped = grouped;
+    const never = neverIds();
     for (const [b, list] of Object.entries(groups)) {
       const rest = list.filter(s => s.id !== selected);
       for (const s of list) show(markers[s.id].getElement(), !grouped || s.id === selected);
       const outer = grpMarkers[b].getElement(), node = outer.firstChild;
       show(outer, grouped && rest.length > 0);
       if (!rest.length) continue;
-      const n = rest.filter(s => !pinFor(s).cls.includes('dim')).length, dim = n === 0;
+      const live = rest.map(s => ({ s, p: pinFor(s) })).filter(x => !x.p.cls.includes('dim'));
+      const n = live.length, dim = n === 0;
+      // Show the best rating among the visible spots, and whether any of them is on the Avoid list.
+      let best = null;
+      for (const x of live) { const sc = ratingOf(x.s); if (sc != null && x.p.cls.startsWith('rated') && (!best || sc > best.sc)) best = { sc, cls: x.p.cls.replace(' dim', '') }; }
+      const avoid = live.some(x => never.has(x.s.id));
       node.querySelector('.mk-head').textContent = String(dim ? rest.length : n);
-      node.className = `mk grp${dim ? ' dim' : ''}`;
-      node.setAttribute('aria-label', `${BUILDINGS[b].n}, ${dim ? rest.length : n} bathroom${(dim ? rest.length : n) === 1 ? '' : 's'}${dim ? ', hidden by filter' : ''}`);
+      node.querySelector('.grp-best').textContent = best ? String(best.sc) : '';
+      node.querySelector('.grp-best').hidden = !best;
+      node.querySelector('.grp-avoid').hidden = !avoid;
+      node.className = `mk grp${best ? ' ' + best.cls : ''}${dim ? ' dim' : ''}`;
+      node.setAttribute('aria-label', `${BUILDINGS[b].n}, ${dim ? rest.length : n} bathroom${(dim ? rest.length : n) === 1 ? '' : 's'}${best ? ', best rated ' + best.sc : ''}${dim ? ', hidden by filter' : ''}`);
       node.tabIndex = dim ? -1 : 0;
       outer.style.zIndex = dim ? 0 : 4;
       outer.style.pointerEvents = dim ? 'none' : '';

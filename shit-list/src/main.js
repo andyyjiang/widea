@@ -142,7 +142,7 @@ function ensureMap() {
   if (M) return;
   const c = campus();
   M = createMap($('#map'), {
-    campus: c, spots: SPOTS.filter(s => s.campus === c.slug), pinFor,
+    campus: c, spots: SPOTS.filter(s => s.campus === c.slug), pinFor, neverIds, ratingOf: s => S.ratings[s.id]?.score ?? null,
     onSelect: id => { if (!id && !isWide() && cur.sheet !== 'peek') setSheet('peek'); selectSpot(id, false); },
     onLocation: l => { loc = l; onLocTick(); if (goPending && l.me) { goPending = false; gottaGo(); } if (['denied', 'error', 'unavailable', 'insecure'].includes(l.status)) goPending = false; },
     onFollowChange: f => $('#locBtn')?.classList.toggle('on', f),
@@ -236,15 +236,22 @@ function renderStatus() {
 }
 const badges = s => `${s.g !== 'u' ? `<b>${G[s.g]}</b>` : ''}${s.stalls !== '?' ? `<b>${esc(stallTxt(s))}</b>` : ''}${flagB(s)}${accB(s)}${s.single ? '<b>🔒 single</b>' : ''}`;
 const bldLine = s => { const f = floorTxt(s); return esc(B[s.b].n) + (f ? ' · ' + esc(f) : ''); };
+// Walk time and distance for the selected spot (route if we have one, else a straight-line estimate).
+function selWalk(s) {
+  const d = distTo(s), ri = routeInfo && routeInfo.id === s.id ? routeInfo : null, far = loc.status === 'far';
+  return { ri, min: ri ? ri.minutes : d != null && !far ? walkMinutes(d) : null, dist: ri ? fmtDist(ri.meters) : d != null ? fmtDist(d) : null };
+}
+function selMiniText(s) { const w = selWalk(s); return w.dist == null ? '' : w.min == null ? w.dist : `${w.min} min walk · ${w.dist}`; }
 function selStatsHtml(s) {
-  const r = S.ratings[s.id], d = distTo(s), ri = routeInfo && routeInfo.id === s.id ? routeInfo : null;
-  return `<div><b>${ri ? ri.minutes + ' min' : d != null && loc.status !== 'far' ? '~' + walkMinutes(d) + ' min' : '—'}</b>walk${ri && !ri.approx ? '' : d != null && loc.status !== 'far' ? ' (est.)' : ''}</div>
-   <div><b>${ri ? fmtDist(ri.meters) : d != null ? fmtDist(d) : '—'}</b>${ri && !ri.approx ? 'by foot' : 'away'}</div>
+  const r = S.ratings[s.id], { ri, min, dist } = selWalk(s);
+  return `<div><b>${ri ? min + ' min' : min != null ? '~' + min + ' min' : '—'}</b>walk${ri && !ri.approx ? '' : min != null ? ' (est.)' : ''}</div>
+   <div><b>${dist ?? '—'}</b>${ri && !ri.approx ? 'by foot' : 'away'}</div>
    <div><b>${r ? (r.score === 10 ? '👑' : r.score) : '?'}</b>${r ? esc(LBL[r.score]) : 'you haven’t rated'}</div>`;
 }
 function renderSelStats() {
   const el = $('#selStats'), s = SP[cur.sel]; if (!el || !s) return;
   const h = selStatsHtml(s); if (el._h !== h) { el._h = h; el.innerHTML = h; }
+  const mini = $('#selMini'), mt = selMiniText(s); if (mini && mini.textContent !== mt) mini.textContent = mt;
 }
 function renderSel() {
   const el = $('#pSel'); if (!el) return;
@@ -255,7 +262,7 @@ function renderSel() {
   const mapsHref = ios ? `https://maps.apple.com/?daddr=${lat},${lng}&dirflg=w` : `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}&travelmode=walking`;
   const meta = badges(s);
   el.innerHTML = `<div class="selcard" id="selcard"><button class="x" data-unsel aria-label="Close">✕</button>
-  <span class="bld">${bldLine(s)}</span><h3>${esc(s.name)}</h3>
+  <span class="bld">${bldLine(s)}</span> <span class="selmini" id="selMini">${esc(selMiniText(s))}</span><h3>${esc(s.name)}</h3>
   <div class="row2"><button class="btn sm" data-routeme>🚶 ${ri ? 'Re-route' : 'Walk me there'}</button><a class="btn sm ghost" data-maps href="${mapsHref}" target="_blank" rel="noopener">Open in Maps</a></div>
   <div class="selstats" id="selStats">${selStatsHtml(s)}</div>
   ${ri && ri.approx ? '<p class="note">route service unavailable, showing a straight line</p>' : ''}
@@ -316,16 +323,16 @@ function gottaGo() {
   }
   const never = neverIds();
   const pick = strict => SPOTS.filter(s => s.campus === cur.campus && !never.has(s.id) && !(S.ratings[s.id] && S.ratings[s.id].score <= 3)
-      && (!strict || (matches(s) && (!s.flag || S.ratings[s.id]?.score >= 7))))
+      && (!strict || (matches(s) && ((!s.flag && !s.access) || S.ratings[s.id]?.score >= 7))))
     // each rating point above 5 is worth ~25 m of extra walking (capped at 100 m); below 5 costs 25 m/point
     .map(s => { const d = distTo(s), r = S.ratings[s.id]?.score || 5; return { s, d, r, key: d - 25 * Math.min(r - 5, 4) }; })
     .sort((a, b) => a.key - b.key)[0];
   let best = pick(true), fellBack = false;
   if (!best) { best = pick(false); fellBack = true; }
   if (!best) { toast('No bathrooms left: all are on your Avoid list or rated 3 or lower.'); return; }
-  boom(10, ['💩', '💨', '🏃']);
   selectSpot(best.s.id, false);
-  routeMe(best.s.id).then(() => { if (fellBack) toast('No bathroom matches this filter. Showing the nearest one.'); });
+  const filtered = cur.chip !== 'all' || !!cur.q.trim();
+  routeMe(best.s.id).then(() => { if (fellBack) toast(filtered ? 'No bathroom matches this filter. Showing the nearest one.' : 'Showing the nearest one. It may be closed or need ID.'); });
 }
 
 /* ---------------- spot rating modal ---------------- */
@@ -385,7 +392,11 @@ function addToList(spotId, v, onNew) {
 document.addEventListener('click', e => {
   const t = e.target.closest('button,a,[data-spot],[data-pick]'); if (!t) return; const d = t.dataset;
   if (d.campus) { location.hash = d.campus; return; }
-  if (d.chip) { cur.chip = d.chip; document.querySelectorAll('[data-chip]').forEach(x => x.classList.toggle('on', x.dataset.chip === d.chip)); M.refreshPins(); renderList(); return; }
+  if (d.chip) {
+    cur.chip = d.chip; document.querySelectorAll('[data-chip]').forEach(x => x.classList.toggle('on', x.dataset.chip === d.chip)); M.refreshPins(); renderList();
+    if (!isWide() && t.closest('#panel')) { if (cur.sheet === 'peek') setSheet('half'); scrollPanelTo('.chips'); }
+    return;
+  }
   if ('locate' in d || t.id === 'locBtn') { M.locate(); return; }
   if ('teleport' in d) { M.teleport(campus().landmark.lngLat); toast('Using ' + campus().landmark.name + ' as your location.'); return; }
   if ('reallocate' in d) { M.stopDemo(); return; }
@@ -435,6 +446,16 @@ document.addEventListener('change', e => {
   if (t.id === 'selAdd') { const v = t.value; t.value = ''; if (!v) return; const id = cur.sel; addToList(id, v, () => openSpot(id)); return; }
   if (t.dataset.addto !== undefined && t.value) { S.lists[+t.dataset.addto].items.push({ spot: t.value, note: '' }); persist(); render(); return; }
   if (t.dataset.note !== undefined) { const li = +t.closest('[data-list]').dataset.list; S.lists[li].items[+t.dataset.note].note = t.value; persist(); return; }
+});
+// Phones: the peek sheet is too short for search results, so open it when the user starts searching or filtering.
+function scrollPanelTo(sel) {
+  const go = () => { const p = $('#panel'), el = p?.querySelector(sel); if (el) p.scrollTo({ top: Math.max(0, el.offsetTop - ($('#handle')?.offsetHeight || 0)) }); };
+  requestAnimationFrame(go); setTimeout(go, 330); // again once the height transition is done
+}
+document.addEventListener('focusin', e => {
+  if (e.target.id !== 'q' || isWide() || !e.target.closest('#panel')) return;
+  if (cur.sheet !== 'full') setSheet('full');
+  scrollPanelTo('.psearch');
 });
 document.addEventListener('input', e => { if (e.target.id === 'q') { cur.q = e.target.value; M.refreshPins(); renderList(); } });
 document.addEventListener('mouseover', e => { const b = e.target.closest('.bub'); if (!b) return; const g = b.closest('.bubs'), n = +b.dataset.n; g.classList.add('previewing'); g.querySelectorAll('.bub').forEach(x => x.classList.toggle('pv', +x.dataset.n <= n)); if (g.dataset.k === 'score') $('#lbl-score').textContent = n + ' · ' + LBL[n]; });
