@@ -120,16 +120,24 @@ const retired = [
 // Old placeholder ids that were the same bathroom as a researched spot.
 export const RENAMED = { t2: 'tc4', lv1: 'lvx', lv2: 'lvx', th1: 'tpm' };
 
+// Spots the report says students warn against ('neg') or that need a resident to let you in ('restricted').
+const FLAGS = { lvx: 'neg', x1: 'neg', j1: 'neg', vg3: 'restricted' };
+// Exact [lng, lat] from OSM nodes: Trader Joe's 5237417649 (vg2); midpoint of Amazon Hub Locker 5237388100
+// and USC Credit Union 9591449465 (vg1).
+const FIXED_LL = { vg2: [-118.28481, 34.02572], vg1: [-118.28522, 34.02568] };
+
 // Spread several bathrooms in one building around its centroid so pins don't stack.
 const byB = {};
 raw.forEach(r => (byB[r[1]] = byB[r[1]] || []).push(r[0]));
 const mk = (a, isRetired) => {
-  const [id, b, name, floor, g, stalls, acc, single, quirk] = a;
+  let [id, b, name, floor, g, stalls, acc, single, quirk] = a;
+  // Retired placeholders had made-up details; keep only id, building and name so old ratings still open.
+  if (isRetired) { g = 'u'; stalls = '?'; acc = 0; single = 0; quirk = ''; }
   const sib = byB[b] || [id], k = Math.max(0, sib.indexOf(id)), n = sib.length;
   const [lng, lat] = BUILDINGS[b].ll;
   const r = n > 1 ? 16 : 0, th = (k / n) * Math.PI * 2 + 0.6;
-  const ll = [lng + (r * Math.sin(th)) / (111320 * Math.cos(lat * Math.PI / 180)), lat + (r * Math.cos(th)) / 111320];
-  return { id, b, name: isRetired ? name + ' (retired placeholder)' : name, floor, g, stalls, acc: !!acc, single: !!single, quirk, campus: 'usc', ll, retired: !!isRetired };
+  const ll = FIXED_LL[id] ? [...FIXED_LL[id]] : [lng + (r * Math.sin(th)) / (111320 * Math.cos(lat * Math.PI / 180)), lat + (r * Math.cos(th)) / 111320];
+  return { id, b, name: isRetired ? name + ' (no longer listed)' : name, floor, g, stalls, acc: !!acc, single: !!single, quirk, flag: (!isRetired && FLAGS[id]) || '', campus: 'usc', ll, retired: !!isRetired };
 };
 export const SPOTS = raw.map(a => mk(a, false));
 export const SP = Object.fromEntries([...SPOTS, ...retired.map(a => mk(a, true))].map(s => [s.id, s]));
@@ -154,4 +162,5 @@ export const SUBS = [['clean', 'Cleanliness 🧼'], ['priv', 'Privacy 🤫'], ['
 export const TAGS = ['clean', 'dirty', 'quiet', 'busy', 'single-stall', 'good TP', 'bad TP', 'out of order'];
 export const G = { all: 'All-gender', m: 'Men’s', w: 'Women’s', mw: 'Men’s & women’s', u: 'Not specified' };
 export const floorTxt = s => (s.floor === '?' ? 'Floor ?' : 'Floor ' + s.floor);
+export const FLAG_TXT = { neg: 'Students advise against', restricted: 'Resident must open the door' };
 export const stallTxt = s => (s.stalls === '?' ? 'Stalls: ?' : s.stalls + ' stall' + (s.stalls > 1 ? 's' : ''));
