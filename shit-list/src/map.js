@@ -25,7 +25,7 @@ function circle([lng, lat], radius, steps = 64) {
 }
 const empty = { type: 'FeatureCollection', features: [] };
 
-export function createMap(el, { campus, spots, pinFor, ratingOf, neverIds, onSelect, onLocation, onFollowChange, onMapError }) {
+export function createMap(el, { campus, spots: initSpots, pinFor, ratingOf, neverIds, onSelect, onLocation, onFollowChange, onMapError }) {
   const darkQ = matchMedia('(prefers-color-scheme: dark)');
   const map = new maplibregl.Map({
     container: el, style: STYLE(darkQ.matches), bounds: campus.bounds,
@@ -68,14 +68,17 @@ export function createMap(el, { campus, spots, pinFor, ratingOf, neverIds, onSel
   darkQ.addEventListener?.('change', e => map.setStyle(STYLE(e.matches)));
 
   // ---- bathroom pins (HTML markers so they can be playful) ----
+  // spots can change at runtime (bathrooms the user marks on this device), see setSpots below.
+  let spots = initSpots.slice();
   const markers = {};
   let selected = null;
-  for (const s of spots) {
+  function addMarker(s) {
     const outer = document.createElement('div');
     outer.innerHTML = '<button type="button" class="mk"><span class="mk-head"></span><span class="mk-tail"></span><span class="mk-lbl"></span></button>';
     outer.firstChild.addEventListener('click', e => { e.stopPropagation(); onSelect(s.id); });
     markers[s.id] = new maplibregl.Marker({ element: outer, anchor: 'bottom' }).setLngLat(s.ll).addTo(map);
   }
+  spots.forEach(addMarker);
   function refreshPins() {
     for (const s of spots) {
       const p = pinFor(s), outer = markers[s.id].getElement(), node = outer.firstChild;
@@ -96,15 +99,21 @@ export function createMap(el, { campus, spots, pinFor, ratingOf, neverIds, onSel
 
   // ---- one count marker per building below zoom 17 (buildings with 2+ spots) ----
   const GROUP_Z = 17;
-  const groups = {};
-  for (const s of spots) (groups[s.b] = groups[s.b] || []).push(s);
-  for (const b of Object.keys(groups)) if (groups[b].length < 2) delete groups[b];
+  let groups = {};
   const grpMarkers = {};
-  for (const [b, list] of Object.entries(groups)) {
-    const outer = document.createElement('div');
-    outer.innerHTML = '<button type="button" class="mk grp"><span class="mk-head"></span><span class="mk-tail"></span><span class="grp-best" hidden></span><span class="grp-avoid" hidden></span></button>';
-    outer.firstChild.addEventListener('click', e => { e.stopPropagation(); expandGroup(list); });
-    grpMarkers[b] = new maplibregl.Marker({ element: outer, anchor: 'bottom' }).setLngLat(BUILDINGS[b].ll).addTo(map);
+  function buildGroups() {
+    groups = {};
+    // Spots outside a listed building (user marks with no building) are never grouped.
+    for (const s of spots) if (BUILDINGS[s.b]) (groups[s.b] = groups[s.b] || []).push(s);
+    for (const b of Object.keys(groups)) if (groups[b].length < 2) delete groups[b];
+    for (const b of Object.keys(grpMarkers)) if (!groups[b]) { shown.delete(grpMarkers[b].getElement()); grpMarkers[b].remove(); delete grpMarkers[b]; delete grpLive[b]; }
+    for (const b of Object.keys(groups)) {
+      if (grpMarkers[b]) continue;
+      const outer = document.createElement('div');
+      outer.innerHTML = '<button type="button" class="mk grp"><span class="mk-head"></span><span class="mk-tail"></span><span class="grp-best" hidden></span><span class="grp-avoid" hidden></span></button>';
+      outer.firstChild.addEventListener('click', e => { e.stopPropagation(); expandGroup(groups[b]); });
+      grpMarkers[b] = new maplibregl.Marker({ element: outer, anchor: 'bottom' }).setLngLat(BUILDINGS[b].ll).addTo(map);
+    }
   }
   const shown = new Map();
   const show = (outer, v) => { if (shown.get(outer) !== v) { shown.set(outer, v); outer.style.display = v ? '' : 'none'; } };
@@ -150,6 +159,20 @@ export function createMap(el, { campus, spots, pinFor, ratingOf, neverIds, onSel
     queueLabels();
   }
   const grpLive = {};
+  buildGroups();
+  // Replace the spot list (marks added, moved or deleted): add/remove/move markers, regroup, repaint.
+  function setSpots(list) {
+    clearMerge();
+    const ids = new Set(list.map(s => s.id));
+    for (const id of Object.keys(markers)) if (!ids.has(id)) { shown.delete(markers[id].getElement()); markers[id].remove(); delete markers[id]; }
+    for (const s of list) { if (!markers[s.id]) addMarker(s); else markers[s.id].setLngLat(s.ll); }
+    spots = list.slice();
+    // Groups may have broken up: show every pin again, then applyGroups hides the ones still grouped.
+    for (const s of spots) show(markers[s.id].getElement(), true);
+    if (selected && !ids.has(selected)) selected = null;
+    lastGrouped = null;
+    buildGroups(); refreshPins();
+  }
 
   // ---- close zoom: hide pin labels that overlap each other, the UI or the map edge ----
   let labelRaf = 0;
@@ -387,7 +410,15 @@ export function createMap(el, { campus, spots, pinFor, ratingOf, neverIds, onSel
     map.easeTo({ center: ll, padding: pad, duration: 400 });
   }
 
+  // The map point under the middle of the uncovered area (used to place a pin with a fixed crosshair).
+  function viewPoint() {
+    const w = el.clientWidth, h = el.clientHeight;
+    return { x: pad.left + (w - pad.left - pad.right) / 2, y: pad.top + (h - pad.top - pad.bottom) / 2 };
+  }
+  function viewCenter() { const p = viewPoint(); return map.unproject([p.x, p.y]).toArray(); }
+  function centerOn(ll, zoom) { setFollow(false); map.flyTo({ center: ll, zoom: Math.max(map.getZoom(), zoom || 18), padding: pad, duration: 700 }); }
+
   refreshPins();
   if (import.meta.env.DEV) window.__map = map;
-  return { map, refreshPins, select, locate, teleport, stopDemo, routeTo, clearRoute, setPadding, fitCampus, panIfHidden, retryStyle, get me() { return me; }, resize: () => map.resize() };
+  return { map, refreshPins, setSpots, viewPoint, viewCenter, centerOn, select, locate, teleport, stopDemo, routeTo, clearRoute, setPadding, fitCampus, panIfHidden, retryStyle, get me() { return me; }, resize: () => map.resize() };
 }

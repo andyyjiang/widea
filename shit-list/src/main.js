@@ -9,7 +9,32 @@ const clone = o => JSON.parse(JSON.stringify(o));
 
 let S = load();
 const persist = () => save(S);
+
+/* ---------------- bathrooms the user marks (this device only) ---------------- */
+const MARK_G = ['m', 'w', 'all', 'u'];
+const LIM = { desc: 80, floor: 20, note: 200 };
+const clip = (v, n) => String(v ?? '').trim().slice(0, n);
+function cleanMark(m) {
+  return { id: m.id, campus: typeof m.campus === 'string' ? m.campus : 'usc', b: Object.hasOwn(B, m.b) ? m.b : 'other',
+    desc: clip(m.desc, LIM.desc), floor: clip(m.floor, LIM.floor), g: MARK_G.includes(m.g) ? m.g : 'u', single: !!m.single,
+    note: clip(m.note, LIM.note), ll: [+m.ll[0], +m.ll[1]], at: Number.isFinite(m.at) ? m.at : Date.now(), ...(Number.isFinite(m.edited) ? { edited: m.edited } : {}) };
+}
+const validMark = m => m && typeof m.id === 'string' && /^u_[a-z0-9]+$/i.test(m.id) && Array.isArray(m.ll) && m.ll.length === 2
+  && Math.abs(+m.ll[0]) <= 180 && Math.abs(+m.ll[1]) <= 90 && typeof m.desc === 'string' && m.desc.trim();
+// Older saved state has no marks. Drop bad or duplicate entries.
+S.marks = Array.isArray(S.marks) ? S.marks.filter((m, i, a) => validMark(m) && a.findIndex(x => x?.id === m.id) === i).map(cleanMark) : [];
+const markSpot = m => ({ id: m.id, b: m.b, name: m.desc, floor: m.floor || '?', g: m.g, stalls: '?', acc: false, single: m.single, quirk: '',
+  flag: '', access: '', campus: m.campus, ll: m.ll, retired: false, mine: true, note: m.note, at: m.at });
+// Marks live in SP next to the listed spots so every lookup (card, route, ratings, lists) works the same.
+function syncMarks() {
+  for (const k of Object.keys(SP)) if (k.startsWith('u_')) delete SP[k];
+  for (const m of S.marks) SP[m.id] = markSpot(m);
+}
+syncMarks();
 if (migrate(S)) persist();
+const bName = s => B[s.b]?.n || 'Building not listed';
+const campusSpots = () => [...SPOTS, ...S.marks.map(m => SP[m.id])].filter(s => s.campus === cur.campus);
+const markDate = s => new Date(s.at).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
 const flagB = s => (s.flag ? `<b>${esc(flagTxt(s))}</b>` : '');
 const accB = s => (s.access ? `<b>${esc(s.access)}</b>` : '');
 const qq = t => (/^[“"]/.test(t) ? t : '“' + t + '”');
@@ -82,7 +107,12 @@ function render() {
   const home = cur.view === 'home';
   document.body.classList.toggle('mapmode', home);
   $('#mapView').hidden = !home; $('#page').hidden = home;
-  if (home) { ensureMap(); renderPanel(); requestAnimationFrame(() => { M.resize(); layoutPad(); }); return; }
+  if (home) {
+    ensureMap(); renderPanel(); requestAnimationFrame(() => { M.resize(); layoutPad(); });
+    if (pendingSel && SP[pendingSel]) { const id = pendingSel; pendingSel = null; requestAnimationFrame(() => selectSpot(id)); }
+    return;
+  }
+  if (placing) endPlace();
   $('#page').innerHTML = cur.view === 'pick' ? vPick() : cur.view === 'ratings' ? vRatings() : vLists();
 }
 
@@ -94,21 +124,27 @@ function vPick() {
  <section class="band"><div class="wrap"><h2 style="font-size:2rem">Pick your campus</h2>${squig(160, '#990000')}
  <div class="campuses">${CAMPUSES.map(c => `<button class="card campus" data-campus="${c.slug}" ${c.live ? '' : 'disabled'}>${c.live ? '<span class="stamp">Open</span>' : ''}<h3>${esc(c.name)}</h3><div class="sw">${c.colors.map(x => `<i style="background:${x}"></i>`).join('')}</div><div class="note">${esc(c.full)}</div><div class="scrib" style="margin-top:6px;color:var(--redtx)">${esc(c.tag)}</div></button>`).join('')}</div>
  <p class="note" style="margin-top:18px">USC students can go straight to <a href="#usc">/#usc</a>.</p></div></section>
- <footer class="band"><div class="wrap scrib">Not affiliated with USC · Bathrooms sourced from r/USC threads (2019–2026) and USC’s all-gender restroom list; details may be out of date</div></footer>`;
+ <footer class="band"><div class="wrap scrib">Not affiliated with USC · Bathrooms sourced from r/USC threads (2019–2026) and USC’s all-gender restroom list; details may be out of date · Your ratings, lists and marked bathrooms are saved on this device only</div></footer>`;
 }
 
+function vMarks(c) {
+  const ms = S.marks.filter(m => m.campus === c.slug).map(m => SP[m.id]);
+  if (!ms.length) return '';
+  return `<h2 style="font-size:1.6rem;margin-top:28px">Marked by you <span class="note" style="font-family:Nunito">(${ms.length})</span></h2>
+ <div class="ratings">${ms.map(s => { const r = S.ratings[s.id]; return `<div class="card rrow" data-showmark="${s.id}" role="button" tabindex="0"><span class="blob">${r ? r.score : '–'}</span><div><b>${esc(s.name)}</b> <span class="note">${bldLine(s)}</span><div class="note">Marked ${esc(markDate(s))}</div></div><span class="note" style="text-align:right">Show on map</span></div>`; }).join('')}</div>`;
+}
 function vRatings() {
   const c = campus(); const rs = Object.entries(S.ratings).filter(([id]) => SP[id] && SP[id].campus === c.slug);
-  if (!rs.length) return `<section class="band"><div class="wrap"><div class="card empty">${mascot('meh', 120)}<h2>You haven’t rated any bathrooms yet.</h2><a class="btn" href="#${c.slug}">🗺️ Open the map</a></div></div></section>`;
+  if (!rs.length) return `<section class="band"><div class="wrap"><div class="card empty">${mascot('meh', 120)}<h2>You haven’t rated any bathrooms yet.</h2><a class="btn" href="#${c.slug}">🗺️ Open the map</a>${S.marks.length ? '<p class="note">Ratings and bathrooms you mark are saved on this device only.</p>' : ''}</div>${vMarks(c)}</div></section>`;
   const avg = rs.reduce((s, [, r]) => s + r.score, 0) / rs.length; const visits = rs.reduce((s, [, r]) => s + (r.visits || 1), 0);
-  const byB = {}; rs.filter(([id]) => !SP[id].retired).forEach(([id, r]) => (byB[SP[id].b] = byB[SP[id].b] || []).push(r.score));
+  const byB = {}; rs.filter(([id]) => !SP[id].retired && B[SP[id].b]).forEach(([id, r]) => (byB[SP[id].b] = byB[SP[id].b] || []).push(r.score));
   const mean = a => a.reduce((x, y) => x + y) / a.length;
   const fav = Object.entries(byB).sort((a, b) => mean(b[1]) - mean(a[1]))[0];
-  const srt = { score: (a, b) => b[1].score - a[1].score, recent: (a, b) => (b[1].last || 0) - (a[1].last || 0), building: (a, b) => B[SP[a[0]].b].n.localeCompare(B[SP[b[0]].b].n) }[cur.sort]; rs.sort(srt);
-  return `<section class="band"><div class="wrap"><h1 style="font-size:clamp(2.2rem,5vw,3.2rem)">My Ratings ⭐</h1><p class="scrib" style="margin:4px 0;color:var(--muted)">Saved on this device only.</p>
+  const srt = { score: (a, b) => b[1].score - a[1].score, recent: (a, b) => (b[1].last || 0) - (a[1].last || 0), building: (a, b) => bName(SP[a[0]]).localeCompare(bName(SP[b[0]])) }[cur.sort]; rs.sort(srt);
+  return `<section class="band"><div class="wrap"><h1 style="font-size:clamp(2.2rem,5vw,3.2rem)">My Ratings ⭐</h1><p class="scrib" style="margin:4px 0;color:var(--muted)">Ratings and bathrooms you mark are saved on this device only.</p>
  <div class="stats"><div class="card stat"><b>${rs.length}</b>rated</div><div class="card stat"><b>${avg.toFixed(1)}</b>your average</div><div class="card stat"><b>${visits}</b>visits logged</div><div class="card stat"><b style="font-size:1.3rem">${fav ? esc(B[fav[0]].n) : '—'}</b>favorite building</div></div>
  <div class="toolbar"><label for="sort" class="lbl" style="margin:0">Sort by</label><select id="sort" style="width:auto">${[['score', 'Score'], ['recent', 'Most recent'], ['building', 'Building']].map(([k, l]) => `<option value="${k}" ${cur.sort === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
- <div class="ratings">${rs.map(([id, r]) => `<div class="card rrow" data-spot="${id}" role="button" tabindex="0"><span class="blob">${r.score}</span><div><b>${esc(SP[id].name)}</b> <span class="note">${esc(B[SP[id].b].n)}</span><div class="scrib" style="color:var(--redtx)">${esc(LBL[r.score])}${r.note ? ` · <span style="color:var(--ink)">${esc(r.note.slice(0, 80))}</span>` : ''}</div></div><span class="note" style="text-align:right">${r.visits || 1} visit${(r.visits || 1) > 1 ? 's' : ''}</span></div>`).join('')}</div></div></section>`;
+ <div class="ratings">${rs.map(([id, r]) => `<div class="card rrow" data-spot="${id}" role="button" tabindex="0"><span class="blob">${r.score}</span><div><b>${esc(SP[id].name)}</b> <span class="note">${esc(bName(SP[id]))}${SP[id].mine ? ' · Marked by you' : ''}</span><div class="scrib" style="color:var(--redtx)">${esc(LBL[r.score])}${r.note ? ` · <span style="color:var(--ink)">${esc(r.note.slice(0, 80))}</span>` : ''}</div></div><span class="note" style="text-align:right">${r.visits || 1} visit${(r.visits || 1) > 1 ? 's' : ''}</span></div>`).join('')}</div>${vMarks(c)}</div></section>`;
 }
 
 function vLists() {
@@ -117,10 +153,10 @@ function vLists() {
   return `<section class="band"><div class="wrap"><h1 style="font-size:clamp(2.2rem,5vw,3.2rem)">My Lists 📜</h1><p class="scrib" style="margin:4px 0;color:var(--muted)">Private. Drag to reorder.</p>
  <form id="newList" class="toolbar"><input type="text" id="newListName" maxlength="40" placeholder="New list name" aria-label="New list name"><button class="btn" type="submit">➕ New list</button></form>
  <div class="lists">${S.lists.map((l, li) => `<div class="card list" data-list="${li}"><h3>${esc(l.name)} <span class="note" style="font-family:Nunito">(${l.items.length})</span><button class="mini" style="margin-left:auto" data-dellist="${li}" title="Delete list">${confirmDel === li ? 'Sure? 🗑️' : '🗑️'}</button></h3>
- ${l.items.length ? `<ol>${l.items.map((it, i) => { const s = SP[it.spot]; if (!s) return ''; const r = S.ratings[it.spot]; return `<li draggable="true" data-i="${i}"><span class="rank">${i + 1}</span><div><button class="li-name" data-spot="${s.id}">${esc(s.name)}</button> <span class="note">${esc(B[s.b].n)}${r ? ' · ' + r.score + '/10' : ''}</span><input type="text" class="li-note" data-note="${i}" maxlength="80" value="${esc(it.note || '')}" placeholder="add a note…" aria-label="Note for ${esc(s.name)}"></div><span><button class="mini" data-mv="-1" data-i="${i}" aria-label="Move up">⬆</button><button class="mini" data-mv="1" data-i="${i}" aria-label="Move down">⬇</button><button class="mini" data-rm="${i}" aria-label="Remove">✕</button></span></li>`; }).join('')}</ol>` : `<p class="scrib" style="text-align:center">This list is empty.</p>`}
- <select data-addto="${li}" aria-label="Add a spot to ${esc(l.name)}"><option value="">➕ Add a bathroom…</option>${SPOTS.filter(s => s.campus === c.slug && !l.items.some(x => x.spot === s.id)).map(s => `<option value="${s.id}">${esc(B[s.b].n)} · ${esc(s.name)}</option>`).join('')}</select></div>`).join('')}</div></div></section>`;
+ ${l.items.length ? `<ol>${l.items.map((it, i) => { const s = SP[it.spot]; if (!s) return ''; const r = S.ratings[it.spot]; return `<li draggable="true" data-i="${i}"><span class="rank">${i + 1}</span><div><button class="li-name" data-spot="${s.id}">${esc(s.name)}</button> <span class="note">${esc(bName(s))}${r ? ' · ' + r.score + '/10' : ''}</span><input type="text" class="li-note" data-note="${i}" maxlength="80" value="${esc(it.note || '')}" placeholder="add a note…" aria-label="Note for ${esc(s.name)}"></div><span><button class="mini" data-mv="-1" data-i="${i}" aria-label="Move up">⬆</button><button class="mini" data-mv="1" data-i="${i}" aria-label="Move down">⬇</button><button class="mini" data-rm="${i}" aria-label="Remove">✕</button></span></li>`; }).join('')}</ol>` : `<p class="scrib" style="text-align:center">This list is empty.</p>`}
+ <select data-addto="${li}" aria-label="Add a spot to ${esc(l.name)}"><option value="">➕ Add a bathroom…</option>${campusSpots().filter(s => !l.items.some(x => x.spot === s.id)).map(s => `<option value="${s.id}">${esc(bName(s))} · ${esc(s.name)}${s.mine ? ' (marked by you)' : ''}</option>`).join('')}</select></div>`).join('')}</div></div></section>`;
 }
-let confirmDel = null;
+let confirmDel = null, pendingSel = null;
 
 /* ---------------- the map ---------------- */
 let M = null, loc = { status: 'idle' }, routeInfo = null, goPending = false, mapFailed = false;
@@ -129,10 +165,15 @@ let autoRouteAt = 0, autoRoutePending = false, manualRouting = false;
 const neverIds = () => new Set(S.lists.filter(l => l.id === 'never' || /never|avoid/i.test(l.name)).flatMap(l => l.items.map(i => i.spot)));
 function matches(s) {
   const q = cur.q.trim().toLowerCase(), r = S.ratings[s.id];
-  if (q && !(s.name + ' ' + B[s.b].n + ' ' + s.quirk).toLowerCase().includes(q)) return false;
+  if (q && !(s.name + ' ' + bName(s) + ' ' + s.quirk + ' ' + (s.note || '') + ' ' + (s.mine && s.floor !== '?' ? s.floor : '')).toLowerCase().includes(q)) return false;
   switch (cur.chip) { case 'single': return s.single; case 'allg': return s.g === 'all'; case 'mine': return !!r; case 'good': return r ? r.score >= 7 : false; default: return true; }
 }
 function pinFor(s) {
+  const p = pinBase(s);
+  // Bathrooms the user marked keep their rating colors but get a distinct outline.
+  return s.mine ? { ...p, cls: p.cls + ' mine', aria: s.name + ', marked by you' + p.aria.slice(s.name.length) } : p;
+}
+function pinBase(s) {
   const r = S.ratings[s.id], dim = matches(s) ? '' : ' dim';
   // Filtered-out pins sit under matching ones and don't take taps.
   const z = n => (dim ? 0 : n), hid = dim ? ', hidden by filter' : '';
@@ -146,8 +187,8 @@ function ensureMap() {
   if (M) return;
   const c = campus();
   M = createMap($('#map'), {
-    campus: c, spots: SPOTS.filter(s => s.campus === c.slug), pinFor, neverIds, ratingOf: s => S.ratings[s.id]?.score ?? null,
-    onSelect: id => { if (!id && !isWide() && cur.sheet !== 'peek') setSheet('peek'); selectSpot(id, false); },
+    campus: c, spots: campusSpots(), pinFor, neverIds, ratingOf: s => S.ratings[s.id]?.score ?? null,
+    onSelect: id => { if (placing) return; if (!id && !isWide() && cur.sheet !== 'peek') setSheet('peek'); selectSpot(id, false); },
     onLocation: l => { loc = l; onLocTick(); if (goPending && l.me) { goPending = false; gottaGo(); } if (['denied', 'error', 'unavailable', 'insecure'].includes(l.status)) goPending = false; },
     onFollowChange: f => $('#locBtn')?.classList.toggle('on', f),
     onMapError: f => { mapFailed = f; renderStatus(); },
@@ -212,10 +253,16 @@ function peekHeight() {
 function layoutPad() {
   if (!M) return;
   const p = $('#panel');
+  // While placing a pin on a phone the sheet is hidden and the place bar takes its spot.
+  if (placing && !isWide()) {
+    const h = $('#placebar').offsetHeight + 12;
+    document.documentElement.style.setProperty('--sheetH', h + 'px'); M.setPadding({ left: 0, bottom: h }); posXhair(); return;
+  }
   const h = isWide() ? 0 : cur.sheet === 'peek' ? peekHeight() : Math.round(p.getBoundingClientRect().height);
   document.documentElement.style.setProperty('--sheetH', h + 'px');
   if (isWide()) M.setPadding({ left: p.offsetWidth + 16, bottom: 0 });
   else M.setPadding({ left: 0, bottom: Math.min(h, innerHeight * 0.6) });
+  posXhair();
 }
 function setSheet(s) {
   cur.sheet = s; $('#panel').dataset.sheet = s;
@@ -237,7 +284,7 @@ function renderPanel() {
   const chips = [['all', 'All'], ['good', '😍 My 7+'], ['mine', 'Rated by me'], ['single', '🔒 Single'], ['allg', 'All-gender']];
   p.innerHTML = `<button class="handle" id="handle" aria-label="Expand or collapse panel"><span></span></button>
   <button class="btn red go" id="goBtn">🚻 Nearest bathroom</button>
-  <div id="pStatus"></div>
+  <div class="statrow"><div id="pStatus"></div><button class="btn sm ghost markbtn" data-mark>＋ Mark a bathroom</button></div>
   <div id="pSel"></div>
   <div class="psearch"><input type="search" id="q" placeholder="🔍 Search bathrooms or buildings" value="${esc(cur.q)}" aria-label="Search bathrooms">
   <div class="chips">${chips.map(([k, l]) => `<button class="chip ${cur.chip === k ? 'on' : ''}" data-chip="${k}">${l}</button>`).join('')}</div></div>
@@ -264,7 +311,8 @@ function renderStatus() {
   el.innerHTML = `<div class="status">${mapMsg}${msg}</div>`;
 }
 const badges = s => `${s.g !== 'u' ? `<b>${G[s.g]}</b>` : ''}${s.single ? `<b>${singleTxt(s)}</b>` : s.stalls !== '?' ? `<b>${esc(stallTxt(s))}</b>` : ''}${flagB(s)}${accB(s)}`;
-const bldLine = s => { const f = floorTxt(s); return esc(B[s.b].n) + (f ? ' · ' + esc(f) : ''); };
+const floorOf = s => (!s.mine ? floorTxt(s) : s.floor === '?' ? '' : /^\d+$/.test(s.floor) ? 'Floor ' + s.floor : s.floor);
+const bldLine = s => { const f = floorOf(s); return esc(bName(s)) + (f ? ' · ' + esc(f) : ''); };
 // Walk time and distance for the selected spot (route if we have one, else a straight-line estimate).
 function selWalk(s) {
   const d = distTo(s), far = loc.status === 'far';
@@ -294,11 +342,14 @@ function renderSel() {
   const meta = badges(s);
   el.innerHTML = `<div class="selcard" id="selcard"><button class="x" data-unsel aria-label="Close">✕</button>
   <span class="bld">${bldLine(s)}</span> <span class="selmini" id="selMini">${esc(selMiniText(s))}</span><h3>${esc(s.name)}</h3>
+  ${s.mine ? `<p class="note minetag">Marked by you · ${esc(markDate(s))}</p>` : ''}
   <div class="row2"><button class="btn sm" data-routeme>🚶 ${ri ? 'Re-route' : 'Walk me there'}</button><a class="btn sm ghost" data-maps href="${mapsHref}" target="_blank" rel="noopener">Open in Maps</a></div>
   <div class="selstats" id="selStats">${selStatsHtml(s)}</div>
   ${ri && ri.approx ? '<p class="note">route service unavailable, showing a straight line</p>' : ''}
   ${s.quirk ? `<p class="scrib" style="margin:2px 0 6px">${esc(qq(s.quirk))}</p>` : ''}
+  ${s.mine && s.note ? `<p class="mnote">${esc(s.note)}</p>` : ''}
   ${meta ? `<span class="meta">${meta}</span>` : ''}
+  ${s.mine ? `<div class="row2" style="margin-top:8px"><button class="btn sm ghost" data-editmark>Edit</button><button class="btn sm ghost" data-movemark>Move pin</button><button class="btn sm ghost" data-delmark>Delete</button></div>` : ''}
   <div class="row2" style="margin-top:8px"><button class="btn sm ghost" data-rate="${s.id}">⭐ ${r ? 'Edit rating' : 'Rate it'}</button>
   <select id="selAdd" style="width:auto" aria-label="Add to a list"><option value="">📜 ${inLists.length ? 'In ' + inLists.length + ' list' + (inLists.length > 1 ? 's' : '') : 'Add to list'}…</option>${S.lists.filter(l => !l.items.some(i => i.spot === s.id)).map(l => `<option value="${S.lists.indexOf(l)}">${esc(l.name)}</option>`).join('')}<option value="new">✨ New list…</option></select></div></div>`;
   $('#selStats')._h = selStatsHtml(s);
@@ -306,15 +357,15 @@ function renderSel() {
 const pdistHtml = d => (d == null ? '' : loc.status === 'far' ? `<b>${fmtDist(d)}</b>` : `<b>${walkMinutes(d)} min</b><small>${fmtDist(d)}</small>`);
 function listItems() {
   const c = campus();
-  const items = SPOTS.filter(s => s.campus === c.slug && matches(s)).map(s => ({ s, d: distTo(s) }));
-  if (loc.me) items.sort((a, b) => a.d - b.d); else items.sort((a, b) => (S.ratings[b.s.id]?.score || 0) - (S.ratings[a.s.id]?.score || 0) || B[a.s.b].n.localeCompare(B[b.s.b].n));
+  const items = campusSpots().filter(s => matches(s)).map(s => ({ s, d: distTo(s) }));
+  if (loc.me) items.sort((a, b) => a.d - b.d); else items.sort((a, b) => (S.ratings[b.s.id]?.score || 0) - (S.ratings[a.s.id]?.score || 0) || bName(a.s).localeCompare(bName(b.s)));
   return items;
 }
 function renderList() {
   const el = $('#pList'); if (!el) return;
   const items = listItems();
   listOrder = items.map(x => x.s.id).join(',');
-  el.innerHTML = `<h3 class="plh">${loc.me ? 'Nearest bathrooms' : 'All bathrooms'} <span class="note">${items.length}</span></h3>` + (items.length ? `<ul class="plist">${items.map(({ s, d }) => { const p = pinFor(s); return `<li><button class="prow ${cur.sel === s.id ? 'on' : ''}" data-pick="${s.id}"><span class="pbadge ${p.cls.replace(' dim', '')}">${p.text}</span><span class="pname"><b>${esc(s.name)}</b><small>${esc(B[s.b].n)}</small>${(s.flag || s.access) ? `<small class="meta">${flagB(s)}${accB(s)}</small>` : ''}</span><span class="pdist" data-d="${s.id}">${pdistHtml(d)}</span></button></li>`; }).join('')}</ul>` : `<p class="scrib" style="text-align:center">No bathrooms match. Try fewer filters.</p>`);
+  el.innerHTML = `<h3 class="plh">${loc.me ? 'Nearest bathrooms' : 'All bathrooms'} <span class="note">${items.length}</span></h3>` + (items.length ? `<ul class="plist">${items.map(({ s, d }) => { const p = pinFor(s); return `<li><button class="prow ${cur.sel === s.id ? 'on' : ''}" data-pick="${s.id}"><span class="pbadge ${p.cls.replace(' dim', '')}">${p.text}</span><span class="pname"><b>${esc(s.name)}</b><small>${esc(bName(s))}${s.mine ? ' · Marked by you' : ''}</small>${(s.flag || s.access) ? `<small class="meta">${flagB(s)}${accB(s)}</small>` : ''}</span><span class="pdist" data-d="${s.id}">${pdistHtml(d)}</span></button></li>`; }).join('')}</ul>` : `<p class="scrib" style="text-align:center">No bathrooms match. Try fewer filters.</p>`);
 }
 const selTop = sel => Math.max(0, sel.offsetTop - ($('#handle')?.offsetHeight || 0) - 14);
 function selectSpot(id, fly = true) {
@@ -341,6 +392,7 @@ async function routeMe(id) {
   toast(`${r.minutes} min walk to ${s.name}.`);
 }
 function gottaGo() {
+  if (placing) return;
   if (!loc.me) {
     if (['idle', 'error'].includes(loc.status)) { goPending = true; M.locate(); toast('Getting your location…'); }
     else if (loc.status === 'asking') { goPending = true; }
@@ -354,7 +406,7 @@ function gottaGo() {
     return;
   }
   const never = neverIds();
-  const pick = strict => SPOTS.filter(s => s.campus === cur.campus && !never.has(s.id) && !(S.ratings[s.id] && S.ratings[s.id].score <= 3)
+  const pick = strict => campusSpots().filter(s => !never.has(s.id) && !(S.ratings[s.id] && S.ratings[s.id].score <= 3)
       && (!strict || (matches(s) && ((!s.flag && !s.access) || S.ratings[s.id]?.score >= 7))))
     // each rating point above 5 is worth ~25 m of extra walking (capped at 100 m); below 5 costs 25 m/point
     .map(s => { const d = distTo(s), r = S.ratings[s.id]?.score || 5; return { s, d, r, key: d - 25 * Math.min(r - 5, 4) }; })
@@ -365,6 +417,111 @@ function gottaGo() {
   selectSpot(best.s.id, false);
   const filtered = cur.chip !== 'all' || !!cur.q.trim();
   routeMe(best.s.id).then(() => { if (fellBack) toast(filtered ? 'No bathroom matches this filter. Showing the nearest one.' : 'Showing the nearest one. It may be closed or need ID.'); });
+}
+
+/* ---------------- mark a bathroom: place a pin, then a short form ---------------- */
+let placing = null, markDraft = null;
+function startPlace(ll, msg, done) {
+  if (!M) return;
+  if ($('#dlg').open) $('#dlg').close();
+  goPending = false;
+  placing = { done, sheet: cur.sheet };
+  if (!isWide() && cur.sheet !== 'peek') setSheet('peek');
+  $('#placeMsg').textContent = msg;
+  $('#mapView').classList.add('placing'); $('#placeUI').hidden = false; $('#panel').inert = true;
+  layoutPad();
+  M.centerOn(ll, 18);
+  $('[data-placeok]').focus();
+}
+function posXhair() { if (!placing) return; const p = M.viewPoint(), x = $('#xhair'); x.style.left = p.x + 'px'; x.style.top = p.y + 'px'; if (isWide()) $('#placebar').style.left = p.x + 'px'; else $('#placebar').style.left = ''; }
+// cancel: put the sheet back the way it was before placing.
+function endPlace(cancel) {
+  const sheet = placing?.sheet;
+  placing = null;
+  if (cancel) markDraft = null;
+  $('#mapView').classList.remove('placing'); $('#placeUI').hidden = true; $('#panel').inert = false;
+  if (cancel && sheet && !isWide() && sheet !== cur.sheet) setSheet(sheet); else layoutPad();
+}
+function markStartLL() { return loc.me && loc.status !== 'far' ? [...loc.me.ll] : M.viewCenter(); }
+// Preselect the listed building whose centroid is closest to the pin, if it's within 80 m.
+function nearBuilding(ll) {
+  let best = null;
+  for (const [k, b] of Object.entries(B)) { const d = metersBetween(ll, b.ll); if (d <= 80 && (!best || d < best.d)) best = { k, d }; }
+  return best ? best.k : 'other';
+}
+function newMark(from) {
+  if (placing) return;
+  if (!from) markDraft = null;
+  startPlace(from || markStartLL(), 'Move the map so the pin is on the bathroom.', ll => {
+    const prev = markDraft && !markDraft.id ? markDraft : null;
+    markDraft = { id: null, desc: '', floor: '', g: 'u', single: false, note: '', ...prev, ll, b: prev && prev.b !== nearBuilding(prev.ll) ? prev.b : nearBuilding(ll) };
+    openMarkForm();
+  });
+}
+function openMarkForm() {
+  const d = markDraft, opts = Object.entries(B).sort((a, b) => a[1].n.localeCompare(b[1].n));
+  const gl = [['m', 'Men’s'], ['w', 'Women’s'], ['all', 'All-gender'], ['u', 'Not sure']];
+  $('#markBody').innerHTML = `<button class="x" data-closemark aria-label="Close">✕</button>
+ <h2>${d.id ? 'Edit marked bathroom' : 'Mark a bathroom'}</h2>
+ <p class="note" style="margin:4px 0 0">Saved on this device only. Only you can see it.</p>
+ <form id="markForm" class="markform" novalidate>
+  <label class="lbl" for="mkB">Building</label>
+  <select id="mkB">${opts.map(([k, b]) => `<option value="${k}" ${d.b === k ? 'selected' : ''}>${esc(b.n)}</option>`).join('')}<option value="other" ${d.b === 'other' ? 'selected' : ''}>Other / not listed</option></select>
+  <label class="lbl" for="mkDesc">Description (required)</label>
+  <input type="text" id="mkDesc" maxlength="${LIM.desc}" required placeholder="e.g. 2nd floor by the elevator" value="${esc(d.desc)}" autocomplete="off">
+  <p class="note" id="mkErr" hidden style="color:var(--redtx);margin:2px 0 0"></p>
+  <label class="lbl" for="mkFloor">Floor (optional)</label>
+  <input type="text" id="mkFloor" maxlength="${LIM.floor}" value="${esc(d.floor)}" autocomplete="off" style="max-width:200px">
+  <fieldset class="mkg"><legend class="lbl">Gender</legend>${gl.map(([k, l]) => `<label><input type="radio" name="mkG" value="${k}" ${d.g === k ? 'checked' : ''}> ${l}</label>`).join('')}</fieldset>
+  <label class="mkchk"><input type="checkbox" id="mkSingle" ${d.single ? 'checked' : ''}> Single-user room</label>
+  <label class="lbl" for="mkNote">Note (optional)</label>
+  <textarea id="mkNote" maxlength="${LIM.note}" rows="3">${esc(d.note)}</textarea>
+  <div class="row2" style="margin-top:14px"><button class="btn red" type="submit">Save</button>${d.id ? '' : '<button class="btn ghost" type="button" data-markback>Back</button>'}<button class="btn ghost" type="button" data-closemark>Cancel</button></div>
+ </form>`;
+  if (!$('#markDlg').open) $('#markDlg').showModal();
+  setTimeout(() => $('#mkDesc')?.focus(), 50);
+}
+// Current form values on top of the draft (used by Save and Back).
+const readMarkForm = d => ({ ...d, b: $('#mkB').value, desc: clip($('#mkDesc').value, LIM.desc), floor: clip($('#mkFloor').value, LIM.floor),
+  g: document.querySelector('input[name=mkG]:checked')?.value || 'u', single: $('#mkSingle').checked, note: clip($('#mkNote').value, LIM.note) });
+function saveMarkForm() {
+  const { b, desc, floor, g, single, note } = readMarkForm(markDraft);
+  if (!desc) { const e = $('#mkErr'); e.hidden = false; e.textContent = 'Enter a description.'; $('#mkDesc').focus(); return; }
+  const v = { b, desc, floor, g, single, note };
+  let id = markDraft.id;
+  if (id) {
+    const i = S.marks.findIndex(m => m.id === id); if (i < 0) return;
+    S.marks[i] = cleanMark({ ...S.marks[i], ...v, edited: Date.now() });
+  } else {
+    do id = 'u_' + Math.random().toString(36).slice(2, 10); while (SP[id]);
+    S.marks.push(cleanMark({ id, campus: cur.campus, ll: markDraft.ll, at: Date.now(), ...v }));
+  }
+  persist(); markDraft = null; $('#markDlg').close();
+  marksChanged();
+  selectSpot(id, false);
+  toast('Saved on this device.');
+}
+function marksChanged() { syncMarks(); if (M) M.setSpots(campusSpots()); if (cur.view === 'home') { renderSel(); renderList(); } else render(); }
+function editMark(id) { const m = S.marks.find(x => x.id === id); if (!m) return; markDraft = { ...m }; openMarkForm(); }
+function moveMark(id) {
+  const m = S.marks.find(x => x.id === id); if (!m) return;
+  startPlace(m.ll, 'Move the map so the pin is on the new spot.', ll => {
+    const i = S.marks.findIndex(x => x.id === id); if (i < 0) return;
+    S.marks[i] = cleanMark({ ...S.marks[i], ll, edited: Date.now() }); persist();
+    if (routeInfo && routeInfo.id === id) { routeInfo = null; M.clearRoute(); }
+    marksChanged(); selectSpot(id, false); toast('Pin moved.');
+  });
+}
+function deleteMark(id) {
+  const m = S.marks.find(x => x.id === id); if (!m) return;
+  if (!confirm('Delete this marked bathroom? Its rating and list entries will also be removed.')) return;
+  S.marks = S.marks.filter(x => x.id !== id);
+  delete S.ratings[id];
+  for (const l of S.lists) l.items = l.items.filter(it => it.spot !== id);
+  persist();
+  if (cur.sel === id) selectSpot(null);
+  marksChanged(); if (M) M.refreshPins();
+  toast('Marked bathroom deleted.');
 }
 
 /* ---------------- spot rating modal ---------------- */
@@ -422,7 +579,7 @@ function addToList(spotId, v, onNew) {
 
 /* ---------------- events ---------------- */
 document.addEventListener('click', e => {
-  const t = e.target.closest('button,a,[data-spot],[data-pick]'); if (!t) return; const d = t.dataset;
+  const t = e.target.closest('button,a,[data-spot],[data-pick],[data-showmark]'); if (!t) return; const d = t.dataset;
   if (d.campus) { location.hash = d.campus; return; }
   if (d.chip) {
     cur.chip = d.chip; document.querySelectorAll('[data-chip]').forEach(x => x.classList.toggle('on', x.dataset.chip === d.chip)); M.refreshPins(); renderList();
@@ -434,6 +591,15 @@ document.addEventListener('click', e => {
   if ('reallocate' in d) { M.stopDemo(); return; }
   if ('retrymap' in d) { M.retryStyle(); return; }
   if (t.id === 'goBtn') { gottaGo(); return; }
+  if ('mark' in d) { newMark(); return; }
+  if ('placeok' in d) { if (!placing) return; const ll = M.viewCenter(), done = placing.done; endPlace(); done(ll); return; }
+  if ('placecancel' in d) { endPlace(true); return; }
+  if ('closemark' in d) { markDraft = null; $('#markDlg').close(); return; }
+  if ('markback' in d) { if (!markDraft || markDraft.id) return; markDraft = readMarkForm(markDraft); $('#markDlg').close(); newMark(markDraft.ll); return; }
+  if ('editmark' in d) { editMark(cur.sel); return; }
+  if ('movemark' in d) { moveMark(cur.sel); return; }
+  if ('delmark' in d) { deleteMark(cur.sel); return; }
+  if (d.showmark) { pendingSel = d.showmark; location.hash = cur.campus; return; }
   if (t.id === 'handle') { setSheet(cur.sheet === 'peek' ? 'half' : cur.sheet === 'half' ? 'full' : 'peek'); return; }
   if (d.pick) { selectSpot(d.pick); return; }
   if ('unsel' in d) { selectSpot(null); return; }
@@ -468,6 +634,7 @@ document.addEventListener('submit', e => {
     if (c) finishSignIn(v, c.slug); else { emailState = 'pick'; renderEmail(); }
     return;
   }
+  if (f.id === 'markForm') { saveMarkForm(); return; }
   if (f.id === 'newList') { const n = $('#newListName').value.trim(); if (!n) return toast('Name your list first.'); S.lists.push({ id: 'l' + Date.now(), name: n, items: [] }); persist(); render(); toast('List created.'); return; }
   if (f.id === 'mNewList') { const n = $('#mNewName').value.trim(); if (!n) return; S.lists.push({ id: 'l' + Date.now(), name: n, items: [{ spot: curSpot, note: '' }] }); persist(); renderSpot(); afterChange(); toast('Added to ' + n + '.'); return; }
 });
@@ -496,6 +663,7 @@ document.addEventListener('keydown', e => {
   const b = e.target.closest?.('.bub');
   if (b && ['ArrowRight', 'ArrowLeft', 'ArrowUp', 'ArrowDown'].includes(e.key)) { e.preventDefault(); const g = b.closest('.bubs'); const n = Math.min(10, Math.max(1, +b.dataset.n + (e.key === 'ArrowRight' || e.key === 'ArrowUp' ? 1 : -1))); const nb = g.querySelector(`[data-n="${n}"]`); nb.focus(); nb.click(); return; }
   const p = e.target.closest?.('.rrow'); if (p && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); p.click(); }
+  if (e.key === 'Escape' && placing && !document.querySelector('dialog[open]')) endPlace(true);
 });
 // swipe the bottom sheet
 let sy = null;
